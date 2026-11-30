@@ -1,4 +1,4 @@
-﻿export function schedule(context, destination, tracks, position, when) {
+export function schedule(context, destination, tracks, position, when) {
     const sources = []
     for (const track of tracks) {
         const duration = (track.end - track.start) / track.rate
