@@ -20,7 +20,7 @@ export async function request(url, options = {}) {
 }
 
 async function json(base, params, signal) {
-    return (await request(endpoint(base, params), {signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])})).json()
+    return (await request(endpoint(base, params), {signal: AbortSignal.any([signal, AbortSignal.timeout(14000)])})).json()
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -98,9 +98,13 @@ export const catalogs = {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export async function archivefiles(id) {
+export async function archivefiles(id, signal) {
     const base = encodeURIComponent(id)
-    const data = await (await request("https://archive.org/metadata/" + base)).json()
+    const timeout = AbortSignal.timeout(7000)
+    const data = await (await request("https://archive.org/metadata/" + base, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    })).json()
+    if (data.is_dark || ["true", true, "1", 1].includes(data.metadata?.["access-restricted-item"])) return []
     return (data.files || []).filter(file => !file.private && audioext.test(file.name))
         .sort((a, b) => Number(b.source === "original") - Number(a.source === "original"))
         .filter((file, index, files) => !files.slice(0, index).some(previous =>

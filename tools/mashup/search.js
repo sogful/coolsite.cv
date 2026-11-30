@@ -1,4 +1,4 @@
-import {catalogs, archivefiles, https, request} from "./catalogs.js"
+import {catalogs, archivefiles, audioext, https, request} from "./catalogs.js"
 
 const platforms = {
     "Openverse": "openverse",
@@ -62,6 +62,30 @@ function relevance(item, words) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+async function available(item, source, signal) {
+    if (item.archive) {
+        const files = await archivefiles(item.archive, signal)
+        return files.length ? {...item, files} : null
+    }
+    const audio = https(item.audio)
+    if (!audio) return null
+    if (source === "Openverse") {
+        const response = await request(audio, {
+            method: "HEAD",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(5000)])
+        })
+        if (!/^(audio\/|application\/(ogg|octet-stream))/i.test(response.headers.get("content-type") || "")) return null
+    }
+    return item
+}
+
+function cobaltsource(value) {
+    const url = new URL(value)
+    const hosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be",
+        "soundcloud.com", "www.soundcloud.com", "on.soundcloud.com", "newgrounds.com", "www.newgrounds.com"]
+    return hosts.includes(url.hostname) && !url.username && !url.password && !url.port
+}
+
 export function searchmusic({get, element, button, link, decode, add}) {
     const results = get(".results")
     const status = get(".searchstatus")
@@ -112,7 +136,7 @@ export function searchmusic({get, element, button, link, decode, add}) {
         text.append(heading)
         if (item.artist) text.append(element("span", item.artist, "artist"))
         row.append(picture, text)
-        if (media || item.archive) {
+        if (media || item.files?.length) {
             const addbutton = action(button("", async event => {
                 const control = event.currentTarget
                 const existing = card.querySelector(".archivefiles")
@@ -128,7 +152,7 @@ export function searchmusic({get, element, button, link, decode, add}) {
                     } else {
                         const notice = get(".status")
                         notice.textContent = "finding audio files..."
-                        const files = await archivefiles(item.archive)
+                        const files = item.files
                         if (files.length === 1) {
                             await remote(files[0].name, files[0].url, caption)
                         } else if (files.length > 1) {
@@ -165,13 +189,27 @@ export function searchmusic({get, element, button, link, decode, add}) {
         return card
     }
 
+    const directurl = get(".directurl")
+    const cobalt = get(".cobalthandoff")
+    directurl.addEventListener("input", () => {
+        const url = https(directurl.value.trim())
+        cobalt.hidden = !url || !cobaltsource(url)
+        if (!cobalt.hidden) cobalt.href = "https://cobalt.meowing.de/#" + encodeURIComponent(url)
+        else cobalt.removeAttribute("href")
+    })
+
     get(".direct").addEventListener("submit", async event => {
         event.preventDefault()
         const notice = get(".importstatus")
-        const media = https(get(".directurl").value.trim())
+        const media = https(directurl.value.trim())
         if (!media) {
             notice.hidden = false
             notice.textContent = "enter an HTTPS audio file URL"
+            return
+        }
+        if (cobaltsource(media) && !audioext.test(new URL(media).pathname)) {
+            notice.hidden = false
+            notice.textContent = "open the link in cobalt, then add the downloaded audio file."
             return
         }
         const form = event.currentTarget
@@ -206,8 +244,11 @@ export function searchmusic({get, element, button, link, decode, add}) {
         await Promise.all(providers.map(async ([source, lookup]) => {
             try {
                 const items = await lookup(query, controller.signal)
+                const candidates = await Promise.allSettled(items.map(item => available(item, source, controller.signal)))
                 if (search !== controller) return
-                for (const item of items) {
+                for (const candidate of candidates) {
+                    if (candidate.status !== "fulfilled" || !candidate.value) continue
+                    const item = candidate.value
                     const score = relevance(item, words)
                     const node = result(item, source)
                     const index = entries.findIndex(entry => entry.score < score)
