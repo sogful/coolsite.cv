@@ -1,0 +1,13 @@
+name = "songsearch"
+main = "index.js"
+compatibility_date = "2026-06-01"
+workers_dev = false
+
+[[routes]]
+pattern = "songsearch.coolsite.cv"
+custom_domain = true
+
+[[ratelimits]]
+name = "SEARCH_LIMIT"
+namespace_id = "723714"
+simple = {limit = 12, period = 60}
