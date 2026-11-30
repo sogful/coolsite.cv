@@ -27,7 +27,9 @@ async function json(base, params, signal) {
 
 export const catalogs = {
     "Openverse": async (q, signal) => {
-        const data = await json("https://api.openverse.org/v1/audio/", {q, category: "music", page_size: 12}, signal)
+        const data = await json("https://api.openverse.org/v1/audio/", {
+            q, source: "wikimedia_audio,ccmixter", page_size: 12
+        }, signal)
         return data.results.map(item => ({
             title: item.title, artist: item.creator, page: item.foreign_landing_url,
             audio: item.url, license: [item.license, item.license_version].filter(Boolean).join(" ")
@@ -56,14 +58,16 @@ export const catalogs = {
         if (!data.response) throw new Error("archive search failed")
         return data.response.docs.map(item => ({
             title: item.title, artist: item.creator, archive: item.identifier, license: item.licenseurl,
-            page: "https://archive.org/details/" + encodeURIComponent(item.identifier)
+            page: "https://archive.org/details/" + encodeURIComponent(item.identifier),
+            cover: "https://archive.org/services/img/" + encodeURIComponent(item.identifier)
         }))
     },
     "Audius": async (q, signal) => {
         const data = await json("https://api.audius.co/v1/tracks/search", {query: q, app_name: "mashup-editor", limit: 12}, signal)
         return data.data.map(item => ({
             title: item.title, artist: item.user?.name,
-            page: "https://audius.co" + item.permalink
+            page: "https://audius.co" + item.permalink,
+            cover: item.artwork?.["150x150"]
         }))
     },
     "MusicBrainz": async (q, signal) => {
@@ -72,31 +76,23 @@ export const catalogs = {
         const data = await json("https://musicbrainz.org/ws/2/recording", {query, fmt: "json", limit: 12}, signal)
         return data.recordings.map(item => ({
             title: item.title, artist: item["artist-credit"]?.map(credit => credit.name + (credit.joinphrase || "")).join(""),
-            page: "https://musicbrainz.org/recording/" + item.id
+            page: "https://musicbrainz.org/recording/" + item.id,
+            cover: item.releases?.[0]?.id && "https://coverartarchive.org/release/" + item.releases[0].id + "/front-250"
         }))
     },
     "iTunes": async (q, signal) => {
         const data = await json("https://itunes.apple.com/search", {term: q, entity: "song", limit: 12}, signal)
-        return data.results.map(item => ({title: item.trackName, artist: item.artistName, page: item.trackViewUrl}))
-    },
-    "Freesound": async (q, signal, token) => {
-        const data = await json("https://freesound.org/apiv2/search/", {
-            query: q, token, fields: "name,username,url,license,previews", page_size: 12
-        }, signal)
         return data.results.map(item => ({
-            title: item.name, artist: item.username, page: item.url,
-            audio: item.previews?.["preview-hq-ogg"], license: item.license
+            title: item.trackName, artist: item.artistName, page: item.trackViewUrl, cover: item.artworkUrl30
         }))
     },
-    "Jamendo": async (q, signal, clientid) => {
-        const data = await json("https://api.jamendo.com/v3.0/tracks/", {
-            client_id: clientid, format: "json", search: q, include: "licenses", limit: 12
-        }, signal)
-        if (data.headers?.status !== "success") throw new Error(data.headers?.error_message || "Jamendo search failed")
-        return data.results.map(item => ({
-            title: item.name, artist: item.artist_name, page: item.shareurl,
-            audio: item.audiodownload_allowed ? item.audiodownload : "", license: item.license_ccurl
-        }))
+    "Free Music Archive": async (q, signal) => {
+        const data = await json("https://songsearch.coolsite.cv/search/fma", {q}, signal)
+        return data.results
+    },
+    "YouTube": async (q, signal) => {
+        const data = await json("https://songsearch.coolsite.cv/search/youtube", {q}, signal)
+        return data.results
     }
 }
 

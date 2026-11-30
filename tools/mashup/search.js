@@ -1,0 +1,233 @@
+import {catalogs, archivefiles, https, request} from "./catalogs.js"
+
+const platforms = {
+    "Openverse": "openverse",
+    "Wikimedia Commons": "commons",
+    "Internet Archive": "archive",
+    "Audius": "audius",
+    "MusicBrainz": "musicbrainz",
+    "iTunes": "itunes",
+    "Free Music Archive": "fma",
+    "YouTube": "youtube"
+}
+
+const shapes = {
+    add: "M11 19v-6H5v-2h6V5h2v6h6v2h-6v6z",
+    music: "M12 3v10.55A4 4 0 1 0 14 17V7h4V3z"
+}
+
+function icon(name) {
+    const namespace = "http://www.w3.org/2000/svg"
+    const svg = document.createElementNS(namespace, "svg")
+    const path = document.createElementNS(namespace, "path")
+    svg.setAttribute("viewBox", "0 0 24 24")
+    svg.setAttribute("aria-hidden", "true")
+    path.setAttribute("d", shapes[name])
+    svg.append(path)
+    return svg
+}
+
+function action(control, kind, label) {
+    const name = document.createElement("span")
+    name.className = "visuallyhidden"
+    name.textContent = label
+    control.replaceChildren(icon(kind), name)
+    control.className = "iconbutton " + kind
+    control.title = label
+    return control
+}
+
+function art(element, classname, url) {
+    const image = element("img", "", classname)
+    image.width = image.height = 32
+    image.alt = ""
+    image.loading = "lazy"
+    image.referrerPolicy = "no-referrer"
+    image.src = url
+    return image
+}
+
+function normalize(value) {
+    return String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+}
+
+function relevance(item, words) {
+    const title = normalize(item.title)
+    const artist = normalize(item.artist)
+    const tokens = new Set((title + " " + artist).trim().split(" "))
+    const matches = words.filter(word => tokens.has(word)).length
+    const exact = words.length > 0 && matches === words.length && tokens.size === new Set(words).size
+    return matches * 10 + Number(exact) * 6 + Number(Boolean(item.audio || item.archive)) * 2 + Number(Boolean(item.artwork || item.cover))
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+export function searchmusic({get, element, button, link, decode, add}) {
+    const results = get(".results")
+    const status = get(".searchstatus")
+    let search
+
+    async function remote(title, url, caption, notice = get(".status")) {
+        notice.hidden = false
+        notice.textContent = "loading " + title + "..."
+        try {
+            const blob = await (await request(url, {signal: AbortSignal.timeout(90000)})).blob()
+            add(title, await decode(blob), blob, caption)
+            notice.textContent = "added " + title
+        } catch {
+            notice.textContent = "could not import " + title + ". open the source to download it."
+        }
+    }
+
+    function result(item, source) {
+        const card = element("article", "", "result")
+        const row = element("div", "", "resultrow")
+        const title = item.title || "untitled"
+        const caption = [item.artist, item.license].filter(Boolean).join(" · ")
+        const page = https(item.page)
+        const media = https(item.audio)
+        const cover = https(item.artwork || item.cover)
+        const picture = element("span", "", "cover")
+        picture.append(icon("music"))
+        if (cover) {
+            const thumb = art(element, "coverimage", cover)
+            thumb.addEventListener("load", () => picture.replaceChildren(thumb), {once: true})
+            thumb.addEventListener("error", () => thumb.remove(), {once: true})
+            picture.append(thumb)
+        }
+        const platform = element("span", "", "platform")
+        if (platforms[source]) {
+            const badge = art(element, "platformicon", "icons/" + platforms[source] + ".png")
+            badge.addEventListener("error", () => platform.replaceChildren(icon("music")), {once: true})
+            platform.append(badge)
+        } else {
+            platform.append(icon("music"))
+        }
+        platform.title = source
+        const text = element("span", "", "resulttext")
+        const heading = element("span", "", "resultheading")
+        const titlelink = page ? link(title, page) : element("strong", title)
+        titlelink.className = "resulttitle"
+        heading.append(platform, titlelink)
+        text.append(heading)
+        if (item.artist) text.append(element("span", item.artist, "artist"))
+        row.append(picture, text)
+        if (media || item.archive) {
+            const addbutton = action(button("", async event => {
+                const control = event.currentTarget
+                const existing = card.querySelector(".archivefiles")
+                if (existing) {
+                    existing.hidden = !existing.hidden
+                    control.setAttribute("aria-expanded", String(!existing.hidden))
+                    return
+                }
+                control.disabled = true
+                try {
+                    if (media) {
+                        await remote(title, media, caption)
+                    } else {
+                        const notice = get(".status")
+                        notice.textContent = "finding audio files..."
+                        const files = await archivefiles(item.archive)
+                        if (files.length === 1) {
+                            await remote(files[0].name, files[0].url, caption)
+                        } else if (files.length > 1) {
+                            const list = element("div", "", "archivefiles")
+                            for (const file of files) {
+                                const entry = element("div", "", "resultrow")
+                                const addfile = action(button("", async event => {
+                                    const control = event.currentTarget
+                                    control.disabled = true
+                                    await remote(file.name, file.url, caption)
+                                    control.disabled = false
+                                }), "add", "add " + file.name)
+                                const filelink = link(file.name, file.url)
+                                filelink.className = "resulttitle grow"
+                                entry.append(filelink, addfile)
+                                list.append(entry)
+                            }
+                            card.append(list)
+                            control.setAttribute("aria-expanded", "true")
+                            notice.textContent = ""
+                        } else {
+                            notice.textContent = "no downloadable audio files found"
+                        }
+                    }
+                } catch {
+                    get(".status").textContent = "could not load audio files"
+                } finally {
+                    control.disabled = false
+                }
+            }), "add", (item.archive ? "add audio from " : "add ") + title)
+            row.append(addbutton)
+        }
+        card.append(row)
+        return card
+    }
+
+    get(".direct").addEventListener("submit", async event => {
+        event.preventDefault()
+        const notice = get(".importstatus")
+        const media = https(get(".directurl").value.trim())
+        if (!media) {
+            notice.hidden = false
+            notice.textContent = "enter an HTTPS audio file URL"
+            return
+        }
+        const form = event.currentTarget
+        const control = form.querySelector("button")
+        const name = new URL(media).pathname.split("/").pop() || "remote audio"
+        control.disabled = true
+        try {
+            await remote(name, media, "audio URL", notice)
+        } finally {
+            control.disabled = false
+        }
+    })
+
+    get(".search").addEventListener("submit", async event => {
+        event.preventDefault()
+        search?.abort()
+        const controller = new AbortController()
+        search = controller
+        const query = get(".query").value.trim()
+        results.replaceChildren()
+        results.hidden = true
+        status.hidden = false
+        if (!query) {
+            status.textContent = "enter a track or artist"
+            return
+        }
+        const words = normalize(query).split(" ").filter(word => word && word !== "by")
+        const providers = Object.entries(catalogs)
+        let pending = providers.length
+        const entries = []
+        status.textContent = "searching..."
+        await Promise.all(providers.map(async ([source, lookup]) => {
+            try {
+                const items = await lookup(query, controller.signal)
+                if (search !== controller) return
+                for (const item of items) {
+                    const score = relevance(item, words)
+                    const node = result(item, source)
+                    const index = entries.findIndex(entry => entry.score < score)
+                    if (index < 0) {
+                        entries.push({score, node})
+                        results.append(node)
+                    } else {
+                        results.insertBefore(node, entries[index].node)
+                        entries.splice(index, 0, {score, node})
+                    }
+                }
+                results.hidden = !entries.length
+            } catch {
+            } finally {
+                if (search === controller) {
+                    pending--
+                    status.hidden = entries.length > 0
+                    status.textContent = pending ? "searching..." : "no results"
+                }
+            }
+        }))
+    })
+}
