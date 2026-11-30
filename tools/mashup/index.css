@@ -90,15 +90,15 @@ body {
     display: grid; grid-template-rows: auto minmax(0, 1fr);
     position: fixed; top: 5.3rem;
     left: max(8px, calc(100vw - 30rem));
-    width: min(28rem, calc(100vw - 16px)); height: min(32rem, calc(100dvh - 6rem));
+    width: min(28rem, calc(100vw - 16px)); height: clamp(11rem, 52dvh, 27rem);
     background: #fff; border: 1px solid #777;
     border-radius: 0.45rem; box-shadow: 0 10px 35px #0003;
     overflow: hidden;
 }
 
 .stemwindow {
-    top: 8rem; left: max(8px, calc(50vw - 15rem));
-    height: min(19rem, calc(100dvh - 16px));
+    top: auto; bottom: 1rem;
+    height: clamp(9rem, 26dvh, 16rem);
 }
 
 .creditswindow {
@@ -112,6 +112,42 @@ body {
     padding: 0.25rem 0.45rem 0.25rem 0.75rem; border-bottom: 1px solid #bbb;
     background: #e9e9e9; cursor: move;
     touch-action: none; user-select: none;
+}
+
+.floating.collapsed {
+    height: max-content !important; bottom: auto;
+    grid-template-rows: auto;
+}
+
+.collapsed .windowbody, .collapsed .windowresize {
+    display: none;
+}
+
+.windowbar:has(.windowtoggle) {
+    padding: 0; min-height: 0;
+}
+
+.windowbar:has(.windowtoggle) h2 {
+    width: 100%;
+}
+
+.windowtoggle {
+    display: flex; align-items: center;
+    justify-content: space-between; width: 100%;
+    min-height: 2.5rem; padding: 0.25rem 0.75rem;
+    border: 0; background: transparent;
+    font: inherit; cursor: move;
+    text-align: left; touch-action: none;
+}
+
+.windowtoggle::after {
+    content: ""; width: 0.48rem;
+    height: 0.48rem; border: solid #444;
+    border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg);
+}
+
+.collapsed .windowtoggle::after {
+    transform: translateY(2px) rotate(225deg);
 }
 
 .windowbar h2, .stemoptions h3 {
@@ -214,7 +250,7 @@ input::file-selector-button {
 }
 
 .direct {
-    margin-top: 0.4rem; flex-wrap: nowrap;
+    margin-top: 0.4rem;
 }
 
 .importstatus {
@@ -238,20 +274,20 @@ input::file-selector-button {
 .resultrow {
     min-width: 0; display: flex;
     align-items: center; gap: 0.4rem;
-    min-height: 48px; padding: 0.15rem;
+    min-height: 30px; padding: 0.12rem;
 }
 
 .cover {
     display: grid; place-items: center;
-    flex: 0 0 36px; width: 36px;
-    height: 36px; position: relative;
+    flex: 0 0 18px; width: 18px;
+    height: 18px; position: relative;
     overflow: hidden; background: #eee;
 }
 
 .coverimage {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
-    object-fit: cover; filter: grayscale(1);
+    object-fit: cover;
 }
 
 .platform {
@@ -262,7 +298,7 @@ input::file-selector-button {
 
 .platformicon {
     width: 100%; height: 100%;
-    object-fit: contain; filter: grayscale(1);
+    object-fit: contain;
 }
 
 .resulttext, .resultheading {
@@ -302,7 +338,7 @@ a.resulttitle:hover {
 }
 
 .iconbutton.add {
-    width: 40px; height: 40px;
+    width: 28px; height: 28px;
     background: var(--accent); color: var(--ink);
 }
 
@@ -314,18 +350,18 @@ a.resulttitle:hover {
     opacity: 0.55; cursor: wait;
 }
 
-.iconbutton svg, .cover svg {
+.iconbutton svg {
     width: 21px; height: 21px;
     fill: currentColor;
 }
 
-.platform svg {
+.platform svg, .cover svg {
     width: 1em; height: 1em;
     fill: currentColor;
 }
 
 .iconbutton.add svg {
-    width: 26px; height: 26px;
+    width: 20px; height: 20px;
 }
 
 .archivefiles {
@@ -515,7 +551,7 @@ summary {
         right: 0; left: auto;
     }
 
-    .floating {
+    .searchwindow {
         top: 7rem;
     }
 }

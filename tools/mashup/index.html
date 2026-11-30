@@ -67,8 +67,8 @@
                 <div class="tracks"></div>
             </section>
         </div>
-        <section class="floating searchwindow" role="dialog" title="audio search" hidden>
-            <header class="windowbar"><h2>audio search</h2><button class="windowclose" type="button" title="close audio search">×</button></header>
+        <section class="floating searchwindow" role="dialog" title="audio search">
+            <header class="windowbar"><h2><button class="windowtoggle" type="button" aria-expanded="true">audio search</button></h2></header>
             <div class="windowbody searchbody">
                 <form class="search row">
                     <label class="grow"><span class="visuallyhidden">search music</span><input class="query grow" type="search" required maxlength="120" placeholder="track or artist"></label>
@@ -79,6 +79,7 @@
                     <form class="direct row">
                         <label class="grow"><span class="visuallyhidden">audio file URL</span><input class="directurl query grow" type="url" required placeholder="https://example.com/track.mp3"></label>
                         <button class="btn">add</button>
+                        <a class="btn cobalthandoff" target="_blank" rel="noreferrer" hidden>open in cobalt</a>
                     </form>
                 </details>
                 <p class="searchstatus hint" role="status" hidden></p>
@@ -87,9 +88,9 @@
             </div>
             <button class="windowresize" type="button" title="resize audio search with arrow keys"><span class="visuallyhidden">resize audio search</span></button>
         </section>
-        <section class="floating stemwindow" role="dialog" title="stem separator" hidden>
-            <header class="windowbar"><h2>stem separator</h2><button class="windowclose" type="button" title="close stem separator">×</button></header>
-            <div class="windowbody stembody"></div>
+        <section class="floating stemwindow" role="dialog" title="stem separator">
+            <header class="windowbar"><h2><button class="windowtoggle" type="button" aria-expanded="true">stem separator</button></h2></header>
+            <div class="windowbody stembody"><p class="hint">add an audio track to separate its stems.</p></div>
             <button class="windowresize" type="button" title="resize stem separator with arrow keys"><span class="visuallyhidden">resize stem separator</span></button>
         </section>
         <section class="floating creditswindow" role="dialog" title="credits" hidden>

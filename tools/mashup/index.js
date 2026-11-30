@@ -116,8 +116,7 @@ function detach(track) {
     track.cancel?.()
     track.view.remove()
     if (selected === track) {
-        stemwindow.close()
-        get(".stembody").replaceChildren()
+        get(".stembody").replaceChildren(element("p", "add an audio track to separate its stems.", "hint"))
         selected = null
     }
 }
@@ -132,6 +131,7 @@ function changed(action, record = true) {
         if (undo.length > 30) undo.shift()
         redo.length = 0
     }
+    if (!selected) tracks.find(track => track.openstems)?.openstems()
     arrangement.layout()
     position = Math.min(position, duration())
     if (resume && position < duration()) start()
@@ -250,7 +250,7 @@ function add(name, buffer, blob, caption = "", parent = null) {
     automation.append(element("summary", "volume curve"), curve)
     card.append(header, element("span", [clock(buffer.duration), caption].filter(Boolean).join(" · "), "caption hint"), fields, automation)
     if (!parent) {
-        header.append(button("separate stems", () => {
+        track.openstems = (focus = false) => {
             track.stems ||= stemcontrols({track, name, element, link, button, decode, add, wave, download, muted: () => {
                 changed(() => {
                     track.muted = true
@@ -259,8 +259,9 @@ function add(name, buffer, blob, caption = "", parent = null) {
             }})
             selected = track
             get(".stembody").replaceChildren(track.stems)
-            stemwindow.show(track.stems.querySelector("button"))
-        }))
+            if (focus) stemwindow.show(track.stems.querySelector("button"))
+        }
+        header.append(button("separate stems", () => track.openstems(true)))
     }
     track.view = {
         sync() {
