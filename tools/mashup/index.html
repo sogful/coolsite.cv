@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>mashup editor</title>
+    <link rel="icon" href="../favicon.svg">
+    <link rel="stylesheet" href="../base.css">
+    <link rel="stylesheet" href="../branding.css">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <main>
+        <header class="hero">
+            <a href="../">tools</a>
+            <h1 class="toolheading">mashup editor</h1>
+        </header>
+        <section class="panel">
+            <h2>add audio</h2>
+            <form class="search row">
+                <label class="grow">search music <input class="query grow" type="search" required maxlength="120" placeholder="track, artist, or sample"></label>
+                <button class="btn">search</button>
+            </form>
+            <details class="catalogs">
+                <summary>search sources</summary>
+                <div class="sources"></div>
+                <div class="row">
+                    <label>Jamendo client id <input class="jamendo" autocomplete="off"></label>
+                    <label>Freesound API key <input class="freesound" type="password" autocomplete="off"></label>
+                </div>
+            </details>
+            <p class="searchstatus hint" role="status" hidden></p>
+            <div class="results" hidden></div>
+            <label class="upload">
+                <strong>drop audio here or choose files</strong>
+                <span class="hint">mp3, wav, flac, m4a, aac, ogg, opus, webm and other browser-supported formats</span>
+                <input class="files" type="file" multiple accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.oga,.opus,.webm,.aiff,.aif">
+            </label>
+        </section>
+        <section class="panel">
+            <h2>mix</h2>
+            <div class="transport row">
+                <button class="btn play" disabled>play</button>
+                <button class="btn stop" disabled>stop</button>
+                <output class="time">0:00 / 0:00</output>
+                <button class="btn export" disabled>export wav</button>
+            </div>
+            <label class="position">position <input class="seek grow" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
+            <p class="status hint" role="status"></p>
+            <p class="empty hint">add audio to start mixing</p>
+            <div class="tracks"></div>
+        </section>
+    </main>
+    <script type="module" src="index.js"></script>
+</body>
+</html>

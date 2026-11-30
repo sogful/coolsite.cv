@@ -1,0 +1,114 @@
+﻿body {
+    max-width: 920px;
+}
+
+.hero {
+    margin: 1em 0 1.25em;
+}
+
+.hero h1 {
+    margin: 0.25em 0 0; font-size: clamp(2rem, 6vw, 3.25rem);
+    letter-spacing: -0.045em;
+}
+
+.panel {
+    padding: 1em; margin-bottom: 1em;
+    border: 1px solid #ddd; border-radius: 0.75em;
+    background: #fff;
+}
+
+.row, .sources, .params, .stemform {
+    display: flex; flex-wrap: wrap;
+    align-items: center; gap: 0.5em 0.8em;
+}
+
+.grow {
+    flex: 1 1 auto; min-width: 0;
+}
+
+.query {
+    padding: 0.3em 0.5em; border: 1px solid #999;
+}
+
+.catalogs {
+    margin: 0.7em 0;
+}
+
+summary {
+    cursor: pointer;
+}
+
+.sources {
+    margin: 0.5em 0;
+}
+
+.upload {
+    display: flex; flex-direction: column;
+    align-items: flex-start; padding: 0.8em;
+    border: 1px dashed #888; border-radius: 0.5em;
+    background: #f8f8fa;
+}
+
+.upload.over {
+    background: #efeafa; border-color: #724bb5;
+}
+
+input[type="file"] {
+    max-width: 100%;
+}
+
+.results {
+    max-height: 21em; overflow: auto;
+    margin-bottom: 0.8em;
+}
+
+.result, .track {
+    padding: 0.7em 0; border-top: 1px solid #ddd;
+    overflow-wrap: anywhere;
+}
+
+.result .hint, .caption {
+    display: block;
+}
+
+.transport .export {
+    margin-left: auto;
+}
+
+.position {
+    display: flex;
+}
+
+.track h3 {
+    margin: 0;
+}
+
+.track canvas {
+    display: block; width: 100%;
+    height: 52px; margin: 0.5em 0;
+    background: #f6f3fb; border-radius: 0.25em;
+}
+
+.params label {
+    flex-direction: column; align-items: flex-start;
+}
+
+.params input {
+    width: 6em;
+}
+
+.track details {
+    margin-top: 0.65em;
+}
+
+.stemform {
+    margin: 0.5em 0;
+}
+
+.stemstatus:empty, .status:empty {
+    display: none;
+}
+
+[hidden] {
+    display: none !important;
+}
