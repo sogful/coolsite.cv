@@ -1,5 +1,7 @@
 import {catalogs, archivefiles, audioext, https, request} from "./catalogs.js"
 
+const songsearch = "https://songsearch.coolsite.cv"
+
 const platforms = {
     "Openverse": "openverse",
     "Wikimedia Commons": "commons",
@@ -79,6 +81,24 @@ async function available(item, source, signal) {
     return item
 }
 
+export function importsource(value) {
+    const url = new URL(value)
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null
+    const host = url.hostname.replace(/^www\./, "")
+    if (["youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"].includes(host)) {
+        const id = host === "youtu.be" ? /^\/([^/]+)\/?$/.exec(url.pathname)?.[1]
+            : url.pathname === "/watch" ? url.searchParams.get("v")
+            : /^\/(?:shorts|live|embed)\/([^/]+)\/?$/.exec(url.pathname)?.[1]
+        return {source: "youtube", title: "YouTube video", id: /^[a-zA-Z0-9_-]{11}$/.test(id || "") ? id : ""}
+    }
+    if (["x.com", "mobile.x.com", "twitter.com", "mobile.twitter.com"].includes(host)) {
+        const id = /^\/(?:[a-zA-Z0-9_]+|i\/web)\/status\/([0-9]{1,20})(?:\/(?:video|photo)\/[0-9]+)?\/?$/.exec(url.pathname)?.[1]
+        return {source: "twitter", title: "twitter video", id: id || ""}
+    }
+    if (host === "open.spotify.com") return {source: "spotify", title: "Spotify track", id: ""}
+    return null
+}
+
 function cobaltsource(value) {
     const url = new URL(value)
     const hosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be",
@@ -95,7 +115,16 @@ export function searchmusic({get, element, button, link, decode, add}) {
         notice.hidden = false
         notice.textContent = "loading " + title + "..."
         try {
-            const blob = await (await request(url, {signal: AbortSignal.timeout(90000)})).blob()
+            const address = new URL(url)
+            const relay = address.origin === songsearch && address.pathname === "/media/audio"
+            const signal = AbortSignal.timeout(90000)
+            const response = relay ? await fetch(url, {signal}) : await request(url, {signal})
+            if (!response.ok) {
+                const error = await response.json().catch(() => null)
+                notice.textContent = error?.error || "could not import " + title
+                return
+            }
+            const blob = await response.blob()
             add(title, await decode(blob), blob, caption)
             notice.textContent = "added " + title
         } catch {
@@ -204,20 +233,28 @@ export function searchmusic({get, element, button, link, decode, add}) {
         const media = https(directurl.value.trim())
         if (!media) {
             notice.hidden = false
-            notice.textContent = "enter an HTTPS audio file URL"
+            notice.textContent = "enter an HTTPS audio or video link"
             return
         }
-        if (cobaltsource(media) && !audioext.test(new URL(media).pathname)) {
+        const source = importsource(media)
+        if (source && !source.id) {
+            notice.hidden = false
+            notice.textContent = source.source === "spotify" ? "Spotify links cannot be imported. add an audio file instead."
+                : "enter a link to a single " + source.title
+            return
+        }
+        if (!source && cobaltsource(media) && !audioext.test(new URL(media).pathname)) {
             notice.hidden = false
             notice.textContent = "open the link in cobalt, then add the downloaded audio file."
             return
         }
         const form = event.currentTarget
         const control = form.querySelector("button")
-        const name = new URL(media).pathname.split("/").pop() || "remote audio"
+        const name = source?.title || new URL(media).pathname.split("/").pop() || "remote audio"
         control.disabled = true
         try {
-            await remote(name, media, "audio URL", notice)
+            const audio = source ? songsearch + "/media/audio?" + new URLSearchParams({source: source.source, id: source.id}) : media
+            await remote(name, audio, source ? media : "audio URL", notice)
         } finally {
             control.disabled = false
         }
