@@ -55,19 +55,28 @@
                     <button class="btn fit" type="button">fit mix</button>
                     <label class="position grow">position <input class="seek grow" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
                 </div>
-                <div class="timeline">
-                    <div class="timelinebody">
-                        <div class="ruler"></div>
-                        <div class="lanes"></div>
-                        <div class="playhead"></div>
+                <div class="arrangement">
+                    <div class="trackcolumn">
+                        <div class="trackheading">tracks</div>
+                        <div class="trackheaders"></div>
+                    </div>
+                    <div class="timeline">
+                        <div class="timelinebody">
+                            <div class="ruler"></div>
+                            <div class="lanes"></div>
+                            <div class="playhead"></div>
+                        </div>
+                        <p class="empty hint">drop audio here or open files to start mixing</p>
                     </div>
                 </div>
-                <p class="empty hint">add audio to start mixing</p>
                 <p class="status hint" role="status"></p>
-                <div class="tracks"></div>
+                <section class="inspector" hidden>
+                    <h2>track settings</h2>
+                    <div class="tracks"></div>
+                </section>
             </section>
         </div>
-        <section class="floating searchwindow" role="dialog" title="audio search">
+        <section class="floating searchwindow" role="dialog" title="audio search" hidden>
             <header class="windowbar"><h2><button class="windowtoggle" type="button" aria-expanded="true">audio search</button></h2></header>
             <div class="windowbody searchbody">
                 <form class="search row">
@@ -75,9 +84,9 @@
                     <button class="btn">search</button>
                 </form>
                 <details class="urlimport">
-                    <summary>open audio URL</summary>
+                    <summary>add from a link</summary>
                     <form class="direct row">
-                        <label class="grow"><span class="visuallyhidden">audio file URL</span><input class="directurl query grow" type="url" required placeholder="https://example.com/track.mp3"></label>
+                        <label class="grow"><span class="visuallyhidden">audio or video link</span><input class="directurl query grow" type="url" required placeholder="https://example.com/track.mp3"></label>
                         <button class="btn">add</button>
                         <a class="btn cobalthandoff" target="_blank" rel="noreferrer" hidden>open in cobalt</a>
                     </form>
@@ -88,7 +97,7 @@
             </div>
             <button class="windowresize" type="button" title="resize audio search with arrow keys"><span class="visuallyhidden">resize audio search</span></button>
         </section>
-        <section class="floating stemwindow" role="dialog" title="stem separator">
+        <section class="floating stemwindow" role="dialog" title="stem separator" hidden>
             <header class="windowbar"><h2><button class="windowtoggle" type="button" aria-expanded="true">stem separator</button></h2></header>
             <div class="windowbody stembody"><p class="hint">add an audio track to separate its stems.</p></div>
             <button class="windowresize" type="button" title="resize stem separator with arrow keys"><span class="visuallyhidden">resize stem separator</span></button>

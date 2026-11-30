@@ -18,6 +18,7 @@ const searchwindow = floating(get(".searchwindow"))
 const stemwindow = floating(get(".stemwindow"))
 const creditswindow = floating(get(".creditswindow"))
 let selected
+let inspected
 
 function element(tag, text = "", classname = "") {
     const node = document.createElement(tag)
@@ -121,6 +122,13 @@ function detach(track) {
     }
 }
 
+function inspect(track) {
+    inspected = track
+    get(".inspector").hidden = !track
+    for (const entry of tracks) entry.view.inspect(entry === track)
+    arrangement.select(track)
+}
+
 function changed(action, record = true) {
     const previous = record ? snapshot() : null
     const resume = playing
@@ -132,6 +140,7 @@ function changed(action, record = true) {
         redo.length = 0
     }
     if (!selected) tracks.find(track => track.openstems)?.openstems()
+    inspect(tracks.includes(inspected) ? inspected : tracks[0])
     arrangement.layout()
     position = Math.min(position, duration())
     if (resume && position < duration()) start()
@@ -271,17 +280,21 @@ function add(name, buffer, blob, caption = "", parent = null) {
             arrangement.remove(track)
             card.remove()
         },
+        inspect(value) {
+            card.hidden = !value
+        },
         mount() {
-            arrangement.add(track, name, offset => changed(() => {
+            arrangement.add(track, name, {inspect: () => inspect(track), move: offset => changed(() => {
                 track.offset = offset
                 track.view.sync()
-            }))
+            })})
             get(".tracks").append(card)
         }
     }
     changed(() => {
         tracks.push(track)
         track.view.mount()
+        inspected = track
     })
     if (tracks.length === 1) arrangement.fit()
 }
@@ -355,7 +368,14 @@ document.addEventListener("keydown", event => {
         closemenus()
         menu?.querySelector("summary").focus()
     }
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest("input, textarea, [contenteditable]")) return
+    if (event.defaultPrevented || event.target.closest("input, textarea, select, [contenteditable]")) return
+    if (event.code === "Space" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+        && !event.target.closest("button, a, summary") && !get(".play").disabled) {
+        event.preventDefault()
+        if (!event.repeat) get(".play").click()
+        return
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return
     const key = event.key.toLowerCase()
     if (key !== "z" && key !== "y") return
     event.preventDefault()

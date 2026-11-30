@@ -46,6 +46,7 @@ export function timeline({get, element, seek, duration}) {
     const body = get(".timelinebody")
     const ruler = get(".ruler")
     const lanes = get(".lanes")
+    const headers = get(".trackheaders")
     const playhead = get(".playhead")
     const zoom = get(".zoom")
     const clips = new Map()
@@ -82,6 +83,7 @@ export function timeline({get, element, seek, duration}) {
             clip.node.style.left = track.offset * scale + "px"
             clip.node.style.width = length + "px"
             clip.node.classList.toggle("muted", track.muted)
+            clip.heading.classList.toggle("muted", track.muted)
             if (clip.start !== track.start || clip.end !== track.end || clip.width !== length || clip.curve !== track.curve.join(",")) {
                 waveform(clip.canvas, track, length)
                 Object.assign(clip, {start: track.start, end: track.end, width: length, curve: track.curve.join(",")})
@@ -118,7 +120,11 @@ export function timeline({get, element, seek, duration}) {
     })
     new ResizeObserver(() => fitted ? fit() : layout()).observe(viewport)
 
-    function add(track, name, move) {
+    function add(track, name, {move, inspect}) {
+        const heading = element("button", name, "trackheader")
+        heading.type = "button"
+        heading.title = name
+        heading.addEventListener("click", inspect)
         const lane = element("div", "", "lane")
         const clip = element("button", "", "clip")
         clip.type = "button"
@@ -128,7 +134,9 @@ export function timeline({get, element, seek, duration}) {
         clip.append(element("span", name, "clipname"), canvas)
         lane.append(clip)
         lanes.append(lane)
-        clips.set(track, {node: clip, canvas, lane})
+        headers.append(heading)
+        clips.set(track, {node: clip, canvas, lane, heading})
+        clip.addEventListener("click", inspect)
         let drag
         function show(offset) {
             clip.style.left = offset * scale + "px"
@@ -155,7 +163,10 @@ export function timeline({get, element, seek, duration}) {
             const moved = Math.abs(event.clientX - drag.initial) > 2 || Math.abs(next - track.offset) * scale > 2
             drag = null
             clip.classList.remove("dragging")
-            if (moved) move(Math.round(next * 100) / 100)
+            if (moved) {
+                inspect()
+                move(Math.round(next * 100) / 100)
+            }
             else layout()
         })
         clip.addEventListener("lostpointercapture", () => {
@@ -173,10 +184,19 @@ export function timeline({get, element, seek, duration}) {
         })
     }
 
+    function select(track) {
+        for (const [entry, {node, heading}] of clips) {
+            const active = track === entry
+            heading.setAttribute("aria-pressed", String(active))
+            node.classList.toggle("active", active)
+        }
+    }
+
     function remove(track) {
         clips.get(track)?.lane.remove()
+        clips.get(track)?.heading.remove()
         clips.delete(track)
     }
 
-    return {add, remove, layout, position, fit}
+    return {add, remove, select, layout, position, fit}
 }
