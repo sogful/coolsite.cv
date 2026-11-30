@@ -106,11 +106,35 @@ async function fma(query) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function youtube(query, key) {
-    if (!key) return []
+const cobaltapi = "https://nuko-c.meowing.de"
+
+async function resolveaudio(page, key) {
+    try {
+        const response = await fetch(cobaltapi, {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json",
+                Authorization: "Api-Key " + key
+            },
+            body: JSON.stringify({url: page, downloadMode: "audio", audioFormat: "mp3", alwaysProxy: true}),
+            redirect: "error",
+            signal: AbortSignal.timeout(6500)
+        })
+        if (!response.ok) return null
+        const data = await response.json()
+        const media = data.status === "tunnel" && safeurl(data.url, cobaltapi, "/tunnel")
+        return media?.pathname === "/tunnel" && !media.username && !media.password ? media.href : null
+    } catch {
+        return null
+    }
+}
+
+async function youtube(query, key, cobalttoken) {
+    if (!key || !cobalttoken) return []
     const url = new URL("https://www.googleapis.com/youtube/v3/search")
     url.search = new URLSearchParams({
-        part: "snippet", type: "video", videoCategoryId: "10", maxResults: "8", q: query,
+        part: "snippet", type: "video", videoCategoryId: "10", maxResults: "4", q: query,
         fields: "items(id/videoId,snippet(title,channelTitle,thumbnails/default/url))"
     })
     const response = await fetch(url, {
@@ -118,12 +142,16 @@ async function youtube(query, key) {
     })
     if (!response.ok) throw new Error("catalog unavailable")
     const data = await response.json()
-    return (data.items || []).map(item => ({
-        title: item.snippet.title,
-        artist: item.snippet.channelTitle,
-        page: "https://www.youtube.com/watch?v=" + encodeURIComponent(item.id.videoId),
-        cover: item.snippet.thumbnails?.default?.url
+    const tracks = await Promise.all((data.items || []).map(async item => {
+        const id = item.id?.videoId
+        if (!/^[a-zA-Z0-9_-]{11}$/.test(id || "") || !item.snippet) return null
+        const page = "https://www.youtube.com/watch?v=" + id
+        const audio = await resolveaudio(page, cobalttoken)
+        if (!audio) return null
+        return {title: item.snippet.title, artist: item.snippet.channelTitle,
+            page, cover: item.snippet.thumbnails?.default?.url, audio}
     }))
+    return tracks.filter(Boolean)
 }
 
 export default {
@@ -141,8 +169,8 @@ export default {
         const limit = await env.SEARCH_LIMIT?.limit({key: request.headers.get("CF-Connecting-IP") || "local"})
         if (limit && !limit.success) return reply({error: "too many searches"}, 429)
         try {
-            const results = url.pathname === "/search/fma" ? await fma(query) : await youtube(query, env.YOUTUBE_API_KEY)
-            headers["Cache-Control"] = "private, max-age=120"
+            const results = url.pathname === "/search/fma" ? await fma(query) : await youtube(query, env.YOUTUBE_API_KEY, env.COBALT_API_KEY)
+            headers["Cache-Control"] = url.pathname === "/search/youtube" ? "no-store" : "private, max-age=120"
             return reply({results})
         } catch {
             return reply({error: "catalog unavailable"}, 502)
