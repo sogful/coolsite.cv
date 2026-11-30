@@ -11,44 +11,95 @@
 </head>
 <body>
     <main>
-        <header class="hero">
-            <a href="../">tools</a>
+        <header class="hero row">
             <h1 class="toolheading">mashup editor</h1>
+            <nav class="menubar">
+                <details class="menu">
+                    <summary>file</summary>
+                    <div class="menuitems">
+                        <button type="button" data-command="upload">open audio files</button>
+                        <button type="button" data-command="search">search audio</button>
+                        <button type="button" data-command="export" disabled>export wav</button>
+                    </div>
+                </details>
+                <details class="menu">
+                    <summary>edit</summary>
+                    <div class="menuitems">
+                        <button type="button" data-command="undo" disabled>undo <kbd>Ctrl+Z</kbd></button>
+                        <button type="button" data-command="redo" disabled>redo <kbd>Ctrl+Shift+Z</kbd></button>
+                    </div>
+                </details>
+                <details class="menu">
+                    <summary>view</summary>
+                    <div class="menuitems">
+                        <button type="button" data-command="fit">fit mix</button>
+                        <button type="button" data-command="search">audio search</button>
+                        <button type="button" data-command="credits">credits</button>
+                    </div>
+                </details>
+            </nav>
         </header>
-        <section class="panel">
-            <h2>add audio</h2>
-            <form class="search row">
-                <label class="grow">search music <input class="query grow" type="search" required maxlength="120" placeholder="track, artist, or sample"></label>
-                <button class="btn">search</button>
-            </form>
-            <details class="catalogs">
-                <summary>search sources</summary>
-                <div class="sources"></div>
-                <div class="row">
-                    <label>Jamendo client id <input class="jamendo" autocomplete="off"></label>
-                    <label>Freesound API key <input class="freesound" type="password" autocomplete="off"></label>
+        <div class="workspace">
+            <section class="panel editor">
+                <div class="transport row">
+                    <button class="btn play" disabled>play</button>
+                    <button class="btn stop" disabled>stop</button>
+                    <output class="time">0:00 / 0:00</output>
+                    <button class="btn" type="button" data-command="upload">open files</button>
+                    <button class="btn" type="button" data-command="search">search audio</button>
+                    <input class="files" type="file" hidden multiple accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.oga,.opus,.webm,.aiff,.aif">
+                    <button class="btn export" disabled>export wav</button>
                 </div>
-            </details>
-            <p class="searchstatus hint" role="status" hidden></p>
-            <div class="results" hidden></div>
-            <label class="upload">
-                <strong>drop audio here or choose files</strong>
-                <span class="hint">mp3, wav, flac, m4a, aac, ogg, opus, webm and other browser-supported formats</span>
-                <input class="files" type="file" multiple accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.oga,.opus,.webm,.aiff,.aif">
-            </label>
-        </section>
-        <section class="panel">
-            <h2>mix</h2>
-            <div class="transport row">
-                <button class="btn play" disabled>play</button>
-                <button class="btn stop" disabled>stop</button>
-                <output class="time">0:00 / 0:00</output>
-                <button class="btn export" disabled>export wav</button>
+                <div class="timelinecontrols row">
+                    <label>zoom <input class="zoom" type="range" min="0" max="10" step="1" value="3"></label>
+                    <button class="btn fit" type="button">fit mix</button>
+                    <label class="position grow">position <input class="seek grow" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
+                </div>
+                <div class="timeline">
+                    <div class="timelinebody">
+                        <div class="ruler"></div>
+                        <div class="lanes"></div>
+                        <div class="playhead"></div>
+                    </div>
+                </div>
+                <p class="empty hint">add audio to start mixing</p>
+                <p class="status hint" role="status"></p>
+                <div class="tracks"></div>
+            </section>
+        </div>
+        <section class="floating searchwindow" role="dialog" title="audio search" hidden>
+            <header class="windowbar"><h2>audio search</h2><button class="windowclose" type="button" title="close audio search">×</button></header>
+            <div class="windowbody searchbody">
+                <form class="search row">
+                    <label class="grow"><span class="visuallyhidden">search music</span><input class="query grow" type="search" required maxlength="120" placeholder="track or artist"></label>
+                    <button class="btn">search</button>
+                </form>
+                <details class="urlimport">
+                    <summary>open audio URL</summary>
+                    <form class="direct row">
+                        <label class="grow"><span class="visuallyhidden">audio file URL</span><input class="directurl query grow" type="url" required placeholder="https://example.com/track.mp3"></label>
+                        <button class="btn">add</button>
+                    </form>
+                </details>
+                <p class="searchstatus hint" role="status" hidden></p>
+                <p class="importstatus hint" role="status" hidden></p>
+                <div class="results" hidden></div>
             </div>
-            <label class="position">position <input class="seek grow" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
-            <p class="status hint" role="status"></p>
-            <p class="empty hint">add audio to start mixing</p>
-            <div class="tracks"></div>
+            <button class="windowresize" type="button" title="resize audio search with arrow keys"><span class="visuallyhidden">resize audio search</span></button>
+        </section>
+        <section class="floating stemwindow" role="dialog" title="stem separator" hidden>
+            <header class="windowbar"><h2>stem separator</h2><button class="windowclose" type="button" title="close stem separator">×</button></header>
+            <div class="windowbody stembody"></div>
+            <button class="windowresize" type="button" title="resize stem separator with arrow keys"><span class="visuallyhidden">resize stem separator</span></button>
+        </section>
+        <section class="floating creditswindow" role="dialog" title="credits" hidden>
+            <header class="windowbar"><h2>credits</h2><button class="windowclose" type="button" title="close credits">×</button></header>
+            <div class="windowbody">
+                <p>stem separation by <a href="https://www.mvsep.com/" target="_blank" rel="noreferrer">MVSEP</a>.</p>
+                <p>search sources include Openverse, Wikimedia Commons, Internet Archive, Audius, MusicBrainz, iTunes, Free Music Archive and YouTube.</p>
+                <p>interface icons from <a href="https://fonts.google.com/icons" target="_blank" rel="noreferrer">Google Material Icons</a>.</p>
+            </div>
+            <button class="windowresize" type="button" title="resize credits with arrow keys"><span class="visuallyhidden">resize credits</span></button>
         </section>
     </main>
     <script type="module" src="index.js"></script>

@@ -1,6 +1,8 @@
-import {catalogs, archivefiles, https, request} from "./catalogs.js"
+import {searchmusic} from "./search.js"
+import {timeline, maxoffset} from "./timeline.js"
 import {schedule, wave, download} from "./audio.js"
 import {stemcontrols} from "./stems.js"
+import {floating} from "./windows.js"
 
 const get = selector => document.querySelector(selector)
 const tracks = []
@@ -10,6 +12,12 @@ let playing = false
 let position = 0
 let started = 0
 let rendering = false
+const undo = []
+const redo = []
+const searchwindow = floating(get(".searchwindow"))
+const stemwindow = floating(get(".stemwindow"))
+const creditswindow = floating(get(".creditswindow"))
+let selected
 
 function element(tag, text = "", classname = "") {
     const node = document.createElement(tag)
@@ -38,15 +46,20 @@ function link(text, url) {
 const duration = () => Math.max(0, ...tracks.map(track => track.offset + (track.end - track.start) / track.rate))
 const clock = time => Math.floor(time / 60) + ":" + String(Math.floor(time % 60)).padStart(2, "0")
 const current = () => playing ? Math.max(position, context.currentTime - started) : position
+const arrangement = timeline({get, element, duration, seek: time => changed(() => { position = Math.min(time, duration()) }, false)})
 
 function refresh() {
     const length = duration()
     const time = Math.min(length, current())
+    arrangement.position(time)
     get(".seek").max = length
     get(".seek").value = time
     get(".time").textContent = clock(time) + " / " + clock(length)
     get(".play").textContent = playing ? "pause" : "play"
     get(".empty").hidden = tracks.length > 0
+    get('[data-command="export"]').disabled = !length || rendering
+    get('[data-command="undo"]').disabled = !undo.length
+    get('[data-command="redo"]').disabled = !redo.length
     for (const selector of [".play", ".stop", ".seek", ".export"]) {
         get(selector).disabled = !length || (selector === ".export" && rendering)
     }
@@ -70,10 +83,56 @@ function start() {
     refresh()
 }
 
-function changed(action) {
+function snapshot() {
+    return tracks.map(track => {
+        const {start, end, offset, rate, pan, volume, muted, curve} = track
+        return {track, state: {start, end, offset, rate, pan, volume, muted, curve: [...curve]}}
+    })
+}
+
+function restore(from, to) {
+    if (!from.length) return
+    to.push(snapshot())
+    const states = from.pop()
+    changed(() => {
+        const next = states.map(entry => entry.track)
+        const structure = next.length !== tracks.length || next.some((track, index) => track !== tracks[index])
+        if (structure) {
+            for (const track of tracks) {
+                if (!next.includes(track)) detach(track)
+                else track.view.remove()
+            }
+            tracks.splice(0, tracks.length, ...next)
+        }
+        for (const {track, state} of states) {
+            Object.assign(track, state, {curve: [...state.curve]})
+            track.view.sync()
+            if (structure) track.view.mount()
+        }
+    }, false)
+}
+
+function detach(track) {
+    track.cancel?.()
+    track.view.remove()
+    if (selected === track) {
+        stemwindow.close()
+        get(".stembody").replaceChildren()
+        selected = null
+    }
+}
+
+function changed(action, record = true) {
+    const previous = record ? snapshot() : null
     const resume = playing
     if (resume) halt()
     action()
+    if (previous) {
+        undo.push(previous)
+        if (undo.length > 30) undo.shift()
+        redo.length = 0
+    }
+    arrangement.layout()
     position = Math.min(position, duration())
     if (resume && position < duration()) start()
     refresh()
@@ -91,7 +150,7 @@ get(".play").addEventListener("click", async () => {
 get(".stop").addEventListener("click", () => halt(0))
 get(".seek").addEventListener("input", event => {
     const target = event.target.valueAsNumber
-    changed(() => { position = target })
+    changed(() => { position = target }, false)
 })
 function tick() {
     if (playing) {
@@ -131,52 +190,19 @@ async function decode(blob) {
     }
 }
 
-function draw(canvas, track) {
-    const painter = canvas.getContext("2d")
-    const {width, height} = canvas
-    const samples = track.buffer.getChannelData(0)
-    painter.clearRect(0, 0, width, height)
-    const left = track.start / track.buffer.duration * width
-    const right = track.end / track.buffer.duration * width
-    painter.fillStyle = "#e4daf5"
-    painter.fillRect(left, 0, right - left, height)
-    painter.strokeStyle = "#7254a1"
-    painter.beginPath()
-    for (let x = 0; x < width; x++) {
-        const from = Math.floor(x * samples.length / width)
-        const to = Math.floor((x + 1) * samples.length / width)
-        let peak = 0
-        for (let index = from; index < to; index += Math.max(1, Math.floor((to - from) / 50))) {
-            peak = Math.max(peak, Math.abs(samples[index]))
-        }
-        painter.moveTo(x + 0.5, height * (0.5 - peak / 2))
-        painter.lineTo(x + 0.5, height * (0.5 + peak / 2))
-    }
-    painter.stroke()
-    painter.strokeStyle = "#493367"
-    painter.lineWidth = 2
-    painter.beginPath()
-    track.curve.forEach((value, index) => {
-        const x = left + (right - left) * index / 2
-        const y = height - 3 - value * (height - 6) / 2
-        if (index === 0) painter.moveTo(x, y)
-        else painter.lineTo(x, y)
-    })
-    painter.stroke()
-    painter.lineWidth = 1
-}
-
-function numberfield(name, min, max, value, change) {
+function numberfield(name, min, max, value, change, sync) {
     const label = element("label", name)
     const input = element("input")
     input.type = "number"
     input.min = min
     input.max = max
     input.step = "0.01"
-    input.value = Number(value().toFixed(3))
+    const update = () => { input.value = Number(value().toFixed(3)) }
+    sync.push(update)
+    update()
     input.addEventListener("change", () => {
         if (Number.isFinite(input.valueAsNumber)) change(Math.max(min, Math.min(max, input.valueAsNumber)))
-        input.value = Number(value().toFixed(3))
+        update()
     })
     label.append(input)
     return label
@@ -197,17 +223,13 @@ function add(name, buffer, blob, caption = "", parent = null) {
     checkbox.addEventListener("change", () => changed(() => { track.muted = checkbox.checked }))
     mute.prepend(checkbox)
     header.append(element("h3", name, "grow"), mute, button("remove", () => changed(() => {
-        track.cancel?.()
         tracks.splice(tracks.indexOf(track), 1)
-        card.remove()
+        detach(track)
     })))
-    const canvas = element("canvas")
-    canvas.width = 860
-    canvas.height = 64
-    canvas.setAttribute("aria-hidden", "true")
+    const sync = [() => { checkbox.checked = track.muted }]
     const fields = element("div", "", "params")
     const geometry = [
-        ["position (s)", "offset", 0, 3600], ["trim in (s)", "start", 0, buffer.duration],
+        ["position (s)", "offset", 0, maxoffset], ["trim in (s)", "start", 0, buffer.duration],
         ["trim out (s)", "end", 0, buffer.duration], ["speed", "rate", 0.25, 4],
         ["volume", "volume", 0, 2], ["pan", "pan", -1, 1]
     ]
@@ -216,32 +238,51 @@ function add(name, buffer, blob, caption = "", parent = null) {
             if (key === "start") value = Math.min(value, track.end - Math.min(0.001, track.end))
             if (key === "end") value = Math.max(value, Math.min(buffer.duration, track.start + 0.001))
             track[key] = value
-            draw(canvas, track)
-        })))
+        }), sync))
     }
     const automation = element("details")
     const curve = element("div", "", "params")
     for (const [index, title] of ["start", "middle", "end"].entries()) {
         curve.append(numberfield(title, 0, 2, () => track.curve[index], value => changed(() => {
             track.curve[index] = value
-            draw(canvas, track)
-        })))
+        }), sync))
     }
     automation.append(element("summary", "volume curve"), curve)
-    card.append(header, element("span", [clock(buffer.duration), caption].filter(Boolean).join(" · "), "caption hint"), canvas, fields, automation)
+    card.append(header, element("span", [clock(buffer.duration), caption].filter(Boolean).join(" · "), "caption hint"), fields, automation)
     if (!parent) {
-        card.append(stemcontrols({track, name, element, link, button, decode, add, wave, download, muted: () => {
-            changed(() => {
-                track.muted = true
-                checkbox.checked = true
-            })
-        }}))
+        header.append(button("separate stems", () => {
+            track.stems ||= stemcontrols({track, name, element, link, button, decode, add, wave, download, muted: () => {
+                changed(() => {
+                    track.muted = true
+                    track.view.sync()
+                })
+            }})
+            selected = track
+            get(".stembody").replaceChildren(track.stems)
+            stemwindow.show(track.stems.querySelector("button"))
+        }))
     }
-    draw(canvas, track)
+    track.view = {
+        sync() {
+            for (const update of sync) update()
+        },
+        remove() {
+            arrangement.remove(track)
+            card.remove()
+        },
+        mount() {
+            arrangement.add(track, name, offset => changed(() => {
+                track.offset = offset
+                track.view.sync()
+            }))
+            get(".tracks").append(card)
+        }
+    }
     changed(() => {
         tracks.push(track)
-        get(".tracks").append(card)
+        track.view.mount()
     })
+    if (tracks.length === 1) arrangement.fit()
 }
 
 async function local(files) {
@@ -260,141 +301,63 @@ get(".files").addEventListener("change", event => {
     local([...event.target.files])
     event.target.value = ""
 })
-const upload = get(".upload")
-upload.addEventListener("dragover", event => {
-    event.preventDefault()
-    upload.classList.add("over")
-})
-upload.addEventListener("dragleave", () => upload.classList.remove("over"))
-upload.addEventListener("drop", event => {
-    event.preventDefault()
-    upload.classList.remove("over")
-    local([...event.dataTransfer.files])
-})
+for (const zone of [get(".timeline")]) {
+    zone.addEventListener("dragover", event => {
+        if (!event.dataTransfer.types.includes("Files")) return
+        event.preventDefault()
+        zone.classList.add("over")
+    })
+    zone.addEventListener("dragleave", event => {
+        if (!zone.contains(event.relatedTarget)) zone.classList.remove("over")
+    })
+    zone.addEventListener("drop", event => {
+        event.preventDefault()
+        zone.classList.remove("over")
+        local([...event.dataTransfer.files])
+    })
+}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function remote(name, url, caption, status) {
-    status.textContent = "loading audio..."
-    try {
-        const blob = await (await request(url, {signal: AbortSignal.timeout(90000)})).blob()
-        add(name, await decode(blob), blob, caption)
-        status.textContent = "added to mix"
-    } catch {
-        status.textContent = "could not import this file. open the source, download the audio and add it locally."
-    }
+searchmusic({get, element, button, link, decode, add})
+
+const commands = {
+    upload: () => get(".files").click(),
+    search: () => searchwindow.show(get(".query")),
+    export: () => get(".export").click(),
+    undo: () => restore(undo, redo),
+    redo: () => restore(redo, undo),
+    fit: () => get(".fit").click(),
+    credits: () => creditswindow.show()
+}
+const menus = [...document.querySelectorAll(".menu")]
+
+function closemenus(except) {
+    for (const menu of menus) if (menu !== except) menu.open = false
 }
 
-function result(item, source) {
-    const card = element("article", "", "result")
-    const row = element("div", "", "row")
-    const title = item.title || "untitled"
-    const caption = [source, item.artist, item.license].filter(Boolean).join(" · ")
-    const status = element("span", "", "hint")
-    status.setAttribute("role", "status")
-    row.append(element("strong", title, "grow"))
-    const page = https(item.page)
-    const audio = https(item.audio)
-    if (page) row.append(link("open source", page))
-    if (audio) {
-        row.append(button("add audio", async event => {
-            const control = event.currentTarget
-            control.disabled = true
-            await remote(title, audio, caption, status)
-            control.disabled = false
-        }))
-    }
-    if (item.archive) {
-        row.append(button("show files", async event => {
-            const control = event.currentTarget
-            control.disabled = true
-            status.textContent = "finding audio files..."
-            try {
-                const files = await archivefiles(item.archive)
-                status.textContent = files.length ? "" : "no downloadable audio files found"
-                for (const file of files) {
-                    const entry = element("div", "", "row")
-                    const filestatus = element("span", "", "hint")
-                    entry.append(link(file.name, file.url), button("add audio", async event => {
-                        const addbutton = event.currentTarget
-                        addbutton.disabled = true
-                        await remote(file.name, file.url, caption, filestatus)
-                        addbutton.disabled = false
-                    }), filestatus)
-                    card.append(entry)
-                }
-            } catch {
-                status.textContent = "could not load archive files"
-                control.disabled = false
-            }
-        }))
-    }
-    card.append(row, element("span", caption, "hint"), status)
-    return card
-}
-
-const credentials = new Map([["Jamendo", get(".jamendo")], ["Freesound", get(".freesound")]])
-const sourcesui = new Map()
-for (const source of Object.keys(catalogs)) {
-    const label = element("label", source)
-    const input = element("input")
-    input.type = "checkbox"
-    input.checked = !credentials.has(source)
-    label.prepend(input)
-    get(".sources").append(label)
-    sourcesui.set(source, input)
-}
-
-let search
-get(".search").addEventListener("submit", async event => {
-    event.preventDefault()
-    search?.abort()
-    const controller = new AbortController()
-    search = controller
-    const query = get(".query").value.trim()
-    const results = get(".results")
-    const status = get(".searchstatus")
-    results.replaceChildren()
-    results.hidden = true
-    status.hidden = false
-    if (!query) {
-        status.textContent = "enter a track, artist, or sample"
+document.addEventListener("click", event => {
+    const command = event.target.closest("[data-command]")
+    if (command) {
+        const menu = command.closest(".menu")
+        closemenus()
+        menu?.querySelector("summary").focus()
+        commands[command.dataset.command]()
         return
     }
-    const selected = [...sourcesui].filter(([, input]) => input.checked).map(([source]) => source)
-    const errors = []
-    const enabled = selected.filter(source => {
-        if (!credentials.has(source) || credentials.get(source).value.trim()) return true
-        errors.push(source + " needs an API credential")
-        return false
-    })
-    let count = 0
-    let pending = enabled.length
-    const update = () => {
-        const notes = errors.length ? " · " + errors.join(", ") : ""
-        status.textContent = pending ? "searching " + pending + " sources" + notes :
-            (enabled.length ? count + " results" : "select a search source") + notes
+    closemenus(event.target.closest(".menu"))
+})
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.defaultPrevented) {
+        const menu = menus.find(menu => menu.open)
+        closemenus()
+        menu?.querySelector("summary").focus()
     }
-    update()
-    const groups = enabled.map(source => {
-        const group = element("div")
-        results.append(group)
-        return [source, group]
-    })
-    await Promise.all(groups.map(async ([source, group]) => {
-        try {
-            const items = await catalogs[source](query, controller.signal, credentials.get(source)?.value.trim())
-            if (search !== controller) return
-            for (const item of items) group.append(result(item, source))
-            count += items.length
-            results.hidden = !count
-        } catch {
-            if (search === controller) errors.push(source + " unavailable")
-        } finally {
-            if (search === controller) {
-                pending--
-                update()
-            }
-        }
-    }))
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest("input, textarea, [contenteditable]")) return
+    const key = event.key.toLowerCase()
+    if (key !== "z" && key !== "y") return
+    event.preventDefault()
+    if (key === "y" || event.shiftKey) commands.redo()
+    else commands.undo()
 })

@@ -17,6 +17,9 @@ const assets = {
     "/tools/mashup/audio.js": ["audio.js", "text/javascript"],
     "/tools/mashup/catalogs.js": ["catalogs.js", "text/javascript"],
     "/tools/mashup/stems.js": ["stems.js", "text/javascript"],
+    "/tools/mashup/search.js": ["search.js", "text/javascript"],
+    "/tools/mashup/windows.js": ["windows.js", "text/javascript"],
+    "/tools/mashup/timeline.js": ["timeline.js", "text/javascript"],
     "/tools/base.css": ["../base.css", "text/css"],
     "/tools/branding.css": ["../branding.css", "text/css"],
     "/tools/favicon.svg": ["../favicon.svg", "image/svg+xml"]
@@ -88,8 +91,10 @@ async function serve(request, response) {
         response.writeHead(302, {Location: path === "/" ? "/tools/mashup/" : site + "/tools/"})
         return response.end()
     }
-    if (!Object.hasOwn(assets, path)) return reply(response, 404, "file unavailable")
-    const [file, type] = assets[path]
+    const icon = /^\/tools\/mashup\/(icons\/(openverse|commons|archive|audius|musicbrainz|itunes|fma|youtube)\.png)$/.exec(path)
+    const asset = icon ? [icon[1], "image/png"] : Object.hasOwn(assets, path) && assets[path]
+    if (!asset) return reply(response, 404, "file unavailable")
+    const [file, type] = asset
     let data
     try {
         data = await readFile(join(__dirname, file))
@@ -99,7 +104,7 @@ async function serve(request, response) {
         if (!remote.ok) return reply(response, 502, "could not load the mashup editor")
         data = Buffer.from(await remote.arrayBuffer())
     }
-    response.writeHead(200, {"Content-Type": type + "; charset=utf-8"})
+    response.writeHead(200, {"Content-Type": type.startsWith("image/") ? type : type + "; charset=utf-8"})
     response.end(data)
 }
 

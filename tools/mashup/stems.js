@@ -34,20 +34,32 @@ async function separate(track, key, signal, update, name, wave, mode) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 export function stemcontrols({track, name, element, link, button, decode, add, wave, download, muted}) {
-    const panel = element("details")
+    const panel = element("div", "", "stemoptions")
     const status = element("p", "", "stemstatus hint")
     status.setAttribute("role", "status")
+    const choices = element("div", "", "stemform")
     const web = element("div", "", "stemform")
+    web.hidden = true
+    const keypane = element("div")
+    keypane.hidden = true
+    const usekey = button("use MVSEP API key", () => {
+        keypane.hidden = false
+        keypane.querySelector("input, a")?.focus()
+    })
+    const queue = link("continue with slow queue", "https://www.mvsep.com/")
+    queue.className = "btn"
+    queue.addEventListener("click", () => { web.hidden = false })
+    choices.append(usekey, queue)
+    panel.append(element("h3", name), choices, keypane, web)
     const input = element("input")
     input.type = "file"
     input.accept = "audio/*,.opus,.flac,.m4a,.ogg,.wav,.mp3"
     input.multiple = true
     const label = element("label", "add separated stems")
     label.append(input)
-    web.append(link("open free MVSEP queue", "https://www.mvsep.com/"), button("download original as wav", () => {
+    web.append(button("download original as wav", () => {
         download(wave(track.buffer), name + ".wav")
     }), label)
-    panel.append(element("summary", "separate stems"), web)
     input.addEventListener("change", async () => {
         const files = [...input.files]
         input.value = ""
@@ -130,14 +142,14 @@ export function stemcontrols({track, name, element, link, button, decode, add, w
                 cancel.hidden = true
             }
         })
-        panel.append(form)
+        keypane.append(form)
     } else {
         const setup = element("p", "", "hint")
         const script = element("a", "download the MVSEP relay")
         script.href = "mvsep-relay.js"
         script.download = "mvsep-relay.js"
         setup.append("for API key jobs, ", script, ", run it with Node.js, then ", link("open the local editor", origin + "/tools/mashup/"), ".")
-        panel.append(setup)
+        keypane.append(setup)
     }
     panel.append(status)
     return panel

@@ -1,92 +1,479 @@
-﻿body {
-    max-width: 920px;
+:root {
+    color-scheme: light;
+    --background: #f5f5f5; --surface: #fff;
+    --raised: #f2f2f2; --line: #ddd;
+    --text: #171717; --muted: #595959;
+    --accent: #202020; --ink: #fff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    max-width: none; min-height: 100vh;
+    margin: 0; padding: 0;
+    color: var(--text); background: var(--background);
 }
 
 .hero {
-    margin: 1em 0 1.25em;
+    min-height: 3.45rem; margin: 0;
+    padding: 0.65rem 1.35rem;
+    border-bottom: 1px solid var(--line); background: var(--surface);
 }
 
 .hero h1 {
-    margin: 0.25em 0 0; font-size: clamp(2rem, 6vw, 3.25rem);
-    letter-spacing: -0.045em;
+    margin: 0; font-size: 1.22rem;
+    font-weight: 650; letter-spacing: -0.025em;
+}
+
+.workspace {
+    min-height: calc(100vh - 3.45rem);
 }
 
 .panel {
-    padding: 1em; margin-bottom: 1em;
-    border: 1px solid #ddd; border-radius: 0.75em;
-    background: #fff;
+    min-width: 0; padding: 1.1rem;
 }
 
-.row, .sources, .params, .stemform {
+.menubar {
+    display: flex; gap: 0.15rem;
+}
+
+.menu {
+    position: relative;
+}
+
+.menu summary {
+    padding: 0.3rem 0.55rem; border: 1px solid transparent;
+    border-radius: 0.25rem; list-style: none;
+    font-size: 0.9rem;
+}
+
+.menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu[open] summary, .menu summary:hover {
+    background: #ebebeb; border-color: #d2d2d2;
+}
+
+.menuitems {
+    position: absolute; top: calc(100% + 3px);
+    left: 0; z-index: 10000;
+    min-width: 12.5rem; padding: 0.25rem;
+    border: 1px solid #aaa; border-radius: 0.35rem;
+    background: #fff; box-shadow: 0 5px 18px #0002;
+}
+
+.menuitems button {
+    display: flex; width: 100%;
+    justify-content: space-between; gap: 1rem;
+    padding: 0.4rem 0.55rem; border: 0;
+    background: transparent; color: #171717;
+    text-align: left; cursor: pointer;
+    white-space: nowrap; font-size: 0.85rem;
+}
+
+.menuitems button:hover:not(:disabled), .menuitems button:focus-visible {
+    background: #ededed;
+}
+
+.menuitems button:disabled {
+    color: #777; cursor: default;
+}
+
+.menuitems kbd {
+    color: #595959; font-size: 0.75rem;
+}
+
+.floating {
+    display: grid; grid-template-rows: auto minmax(0, 1fr);
+    position: fixed; top: 5.3rem;
+    left: max(8px, calc(100vw - 30rem));
+    width: min(28rem, calc(100vw - 16px)); height: min(32rem, calc(100dvh - 6rem));
+    background: #fff; border: 1px solid #777;
+    border-radius: 0.45rem; box-shadow: 0 10px 35px #0003;
+    overflow: hidden;
+}
+
+.stemwindow {
+    top: 8rem; left: max(8px, calc(50vw - 15rem));
+    height: min(19rem, calc(100dvh - 16px));
+}
+
+.creditswindow {
+    top: 6.5rem; left: max(8px, calc(50vw - 12rem));
+    width: min(24rem, calc(100vw - 16px)); height: min(17rem, calc(100dvh - 16px));
+}
+
+.windowbar {
+    display: flex; justify-content: space-between;
+    align-items: center; min-height: 2.5rem;
+    padding: 0.25rem 0.45rem 0.25rem 0.75rem; border-bottom: 1px solid #bbb;
+    background: #e9e9e9; cursor: move;
+    touch-action: none; user-select: none;
+}
+
+.windowbar h2, .stemoptions h3 {
+    margin: 0; font-size: 0.95rem;
+}
+
+.windowclose {
+    width: 2rem; height: 1.9rem;
+    padding: 0; border: 1px solid transparent;
+    background: transparent; font-size: 1.35rem;
+    line-height: 1; cursor: pointer;
+}
+
+.windowclose:hover {
+    background: #d8d8d8; border-color: #aaa;
+}
+
+.windowbody {
+    min-height: 0; overflow: auto;
+    padding: 0.7rem 0.8rem 1.05rem;
+}
+
+.searchbody {
+    display: flex; flex-direction: column;
+}
+
+.windowresize {
+    position: absolute; right: 0;
+    bottom: 0; width: 19px;
+    height: 19px; padding: 0;
+    border: 0; background: transparent;
+    cursor: nwse-resize; touch-action: none;
+}
+
+.windowresize::after {
+    position: absolute; right: 3px;
+    bottom: 3px; width: 8px;
+    height: 8px; border: solid #666;
+    border-width: 0 2px 2px 0; content: "";
+}
+
+.stemform a.btn {
+    text-decoration: none;
+}
+
+.hint {
+    color: var(--muted);
+}
+
+.row, .params, .stemform {
     display: flex; flex-wrap: wrap;
-    align-items: center; gap: 0.5em 0.8em;
+    align-items: center; gap: 0.45rem 0.7rem;
 }
 
 .grow {
     flex: 1 1 auto; min-width: 0;
 }
 
-.query {
-    padding: 0.3em 0.5em; border: 1px solid #999;
+.btn, .query, input[type="number"], input[type="password"], select, input::file-selector-button {
+    color: var(--text); background: var(--raised);
+    border: 1px solid #b8b8b8; border-radius: 0.35rem;
 }
 
-.catalogs {
-    margin: 0.7em 0;
+.btn {
+    padding: 0.35rem 0.7rem;
 }
 
-summary {
-    cursor: pointer;
+.btn:hover:not(:disabled), .iconbutton:hover:not(:disabled) {
+    border-color: var(--accent);
 }
 
-.sources {
-    margin: 0.5em 0;
+.btn:focus-visible, .iconbutton:focus-visible, .clip:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
-.upload {
-    display: flex; flex-direction: column;
-    align-items: flex-start; padding: 0.8em;
-    border: 1px dashed #888; border-radius: 0.5em;
-    background: #f8f8fa;
+input[type="range"], input[type="checkbox"] {
+    accent-color: var(--accent);
 }
 
-.upload.over {
-    background: #efeafa; border-color: #724bb5;
-}
-
-input[type="file"] {
+input[type="file"], input[type="password"], select {
     max-width: 100%;
 }
 
+input::file-selector-button {
+    font: inherit; padding: 0.3em 0.55em;
+}
+
+.query {
+    width: 100%; padding: 0.38rem 0.55rem;
+}
+
+.search {
+    flex: none; flex-wrap: nowrap;
+    margin: 0 0 0.35rem;
+}
+
+.urlimport {
+    flex: none; margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+}
+
+.direct {
+    margin-top: 0.4rem; flex-wrap: nowrap;
+}
+
+.importstatus {
+    margin: 0.35rem 0;
+}
+
+.timeline.over {
+    border-color: #111;
+    outline: 2px solid #444;
+}
+
 .results {
-    max-height: 21em; overflow: auto;
-    margin-bottom: 0.8em;
+    min-height: 0; overflow: auto;
+    scrollbar-width: thin;
 }
 
-.result, .track {
-    padding: 0.7em 0; border-top: 1px solid #ddd;
-    overflow-wrap: anywhere;
+.result + .result {
+    border-top: 1px solid var(--line);
 }
 
-.result .hint, .caption {
-    display: block;
+.resultrow {
+    min-width: 0; display: flex;
+    align-items: center; gap: 0.4rem;
+    min-height: 48px; padding: 0.15rem;
+}
+
+.cover {
+    display: grid; place-items: center;
+    flex: 0 0 36px; width: 36px;
+    height: 36px; position: relative;
+    overflow: hidden; background: #eee;
+}
+
+.coverimage {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover; filter: grayscale(1);
+}
+
+.platform {
+    display: inline-grid; place-items: center;
+    flex: 0 0 1em; width: 1em;
+    height: 1em; mix-blend-mode: multiply;
+}
+
+.platformicon {
+    width: 100%; height: 100%;
+    object-fit: contain; filter: grayscale(1);
+}
+
+.resulttext, .resultheading {
+    display: flex; align-items: center;
+    min-width: 0; gap: 0.35rem;
+}
+
+.resulttext {
+    flex: 1; font-size: 0.85rem;
+}
+
+.resulttitle, .artist {
+    display: block; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis;
+}
+
+.resulttitle {
+    font-weight: 650;
+}
+
+a.resulttitle:hover {
+    text-decoration-thickness: 2px;
+}
+
+.artist {
+    flex: 0 3 auto; min-width: 0;
+    color: var(--muted);
+}
+
+.iconbutton {
+    display: inline-grid; flex: 0 0 auto;
+    place-items: center; width: 30px;
+    height: 34px; padding: 0;
+    color: var(--text); background: transparent;
+    border: 1px solid transparent; border-radius: 50%;
+    cursor: pointer;
+}
+
+.iconbutton.add {
+    width: 40px; height: 40px;
+    background: var(--accent); color: var(--ink);
+}
+
+.iconbutton.add:hover:not(:disabled) {
+    background: #444;
+}
+
+.iconbutton:disabled {
+    opacity: 0.55; cursor: wait;
+}
+
+.iconbutton svg, .cover svg {
+    width: 21px; height: 21px;
+    fill: currentColor;
+}
+
+.platform svg {
+    width: 1em; height: 1em;
+    fill: currentColor;
+}
+
+.iconbutton.add svg {
+    width: 26px; height: 26px;
+}
+
+.archivefiles {
+    padding: 0.2rem 0 0.3rem 0.75rem;
+    border-left: 1px solid var(--line);
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.transport {
+    margin-bottom: 0.8rem;
 }
 
 .transport .export {
     margin-left: auto;
 }
 
+.transport .play {
+    min-width: 4.3rem;
+    color: var(--ink); background: var(--accent);
+}
+
+.time {
+    min-width: 6rem;
+    color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+.timelinecontrols {
+    margin-bottom: 0.55rem; font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.timelinecontrols input {
+    min-width: 0;
+}
+
 .position {
-    display: flex;
+    flex-basis: 120px;
+}
+
+.timeline {
+    overflow-x: auto; border: 1px solid #bbb;
+    border-radius: 0.45rem; background: #ededed;
+    scrollbar-color: #a7a7a7 #ededed;
+}
+
+.timelinebody {
+    position: relative; min-height: 196px;
+    background-image: linear-gradient(to right, #0000001a 1px, transparent 1px);
+    background-size: var(--grid, 80px) 100%;
+}
+
+.ruler {
+    position: relative; height: 27px;
+    background: #e0e0e0; border-bottom: 1px solid #bcbcbc;
+    cursor: crosshair;
+}
+
+.tick {
+    position: absolute; top: 0;
+    padding: 0.28rem 0.28rem 0.25rem; border-left: 1px solid #aaa;
+    color: var(--muted); font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.lanes {
+    background-image: repeating-linear-gradient(to bottom, transparent 0 83px, #ddd 83px 84px);
+    min-height: 168px;
+}
+
+.lane {
+    position: relative; height: 84px;
+}
+
+.clip {
+    position: absolute; top: 5px;
+    height: 74px; padding: 0;
+    min-width: 8px; overflow: hidden;
+    background: #d9d9d9; color: var(--text);
+    border: 1px solid #777; border-radius: 0.35rem;
+    text-align: left; cursor: grab;
+    touch-action: none; user-select: none;
+}
+
+.lane:nth-child(even) .clip {
+    background: #ececec; border-color: #888;
+}
+
+.clip.muted {
+    opacity: 0.5;
+}
+
+.clip.dragging {
+    cursor: grabbing; filter: brightness(1.18);
+}
+
+.clipname {
+    display: block; padding: 0.16rem 0.4rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 0.72rem;
+}
+
+.clip canvas {
+    display: block; width: 100%;
+    height: 50px; pointer-events: none;
+}
+
+.playhead {
+    position: absolute; top: 0;
+    bottom: 0; left: 0;
+    border-left: 2px solid #222; pointer-events: none;
+}
+
+.playhead::before {
+    content: ""; display: block;
+    margin-left: -5px; width: 8px;
+    height: 7px; background: #222;
+}
+
+.empty, .status {
+    margin: 0.65rem 0;
+}
+
+.tracks {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+    gap: 0.7rem; margin-top: 0.8rem;
+}
+
+.track {
+    padding: 0.7rem; border-radius: 0.35rem;
+    border: 1px solid var(--line); background: var(--surface);
+    overflow-wrap: anywhere;
 }
 
 .track h3 {
-    margin: 0;
+    margin: 0; font-size: 0.95rem;
 }
 
-.track canvas {
-    display: block; width: 100%;
-    height: 52px; margin: 0.5em 0;
-    background: #f6f3fb; border-radius: 0.25em;
+.track summary, .params {
+    font-size: 0.82rem;
+}
+
+summary {
+    cursor: pointer;
+}
+
+.caption {
+    display: block; margin: 0.35rem 0 0.55rem;
 }
 
 .params label {
@@ -94,21 +481,41 @@ input[type="file"] {
 }
 
 .params input {
-    width: 6em;
+    width: 5.3em;
 }
 
-.track details {
-    margin-top: 0.65em;
+.track details, .stemform {
+    margin-top: 0.55rem;
 }
 
-.stemform {
-    margin: 0.5em 0;
+.visuallyhidden {
+    position: absolute; width: 1px;
+    height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
 }
 
-.stemstatus:empty, .status:empty {
-    display: none;
-}
-
-[hidden] {
+.stemstatus:empty, .status:empty, [hidden] {
     display: none !important;
+}
+
+@media (max-width: 540px) {
+    .hero, .panel {
+        padding: 0.65rem 0.8rem;
+    }
+
+    .hero {
+        gap: 0.25rem 0.6rem;
+    }
+
+    .menuitems {
+        min-width: 11rem;
+    }
+
+    .menu:last-child .menuitems {
+        right: 0; left: auto;
+    }
+
+    .floating {
+        top: 7rem;
+    }
 }
