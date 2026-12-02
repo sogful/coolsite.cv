@@ -52,5 +52,15 @@
       "15-small"
     ],
     "macro": true
+  },
+  {
+    "slug": "death",
+    "name": "Death (drop)",
+    "files": [
+      "20-small",
+      "15-small"
+    ],
+    "creator": "AleeXhey",
+    "submitter": "j5030just"
   }
 ]
