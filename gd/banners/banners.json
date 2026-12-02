@@ -54,6 +54,15 @@
     "macro": true
   },
   {
+    "slug": "acu",
+    "name": "Acu",
+    "files": [
+      "15-small"
+    ],
+    "creator": "neigefeu",
+    "macro": true
+  },
+  {
     "slug": "pur1ty",
     "name": "pur1ty",
     "files": [
@@ -82,5 +91,31 @@
     ],
     "creator": "AleeXhey",
     "submitter": "j5030just"
+  },
+  {
+    "slug": "firework-1",
+    "name": "Firework",
+    "cut": "14.44–25%",
+    "files": [
+      "20-small",
+      "15-small"
+    ],
+    "creator": "Trick",
+    "folder": "firework",
+    "prefix": "short-",
+    "submitter": "4cocoya"
+  },
+  {
+    "slug": "firework-2",
+    "name": "Firework",
+    "cut": "14.44–36.1%",
+    "files": [
+      "20-small",
+      "15-small"
+    ],
+    "creator": "Trick",
+    "folder": "firework",
+    "prefix": "long-",
+    "submitter": "4cocoya"
   }
 ]
