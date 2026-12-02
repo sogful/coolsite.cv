@@ -1,11 +1,13 @@
+import {selectframes} from "./palettebudget.js";
 import {GIFEncoder as gifencoder, applyPalette as applypalette, quantize} from "./vendor/gifenc.js";
 
 const formats = [
     [1, 1, 4, false], [1, 1, 8, false], [1, 1, 16, false], [1, 1, 32, false],
-    [2, 2, 8, false], [2, 2, 16, false], [3, 3, 12, false], [4, 4, 10, false],
+    [2, 2, 8, false], [2, 2, 16, false], [3, 2, 24, false], [3, 3, 12, false], [4, 4, 10, false],
     [1, 1, 4, true], [1, 1, 8, true], [1, 1, 16, true],
-    [2, 1, 5, true], [2, 1, 10, true], [2, 1, 16, true],
+    [2, 1, 5, true], [2, 1, 10, true], [2, 1, 16, true], [3, 1, 10, true],
     [2, 2, 8, true], [2, 2, 16, true], [2, 2, 24, true], [3, 3, 12, true],
+    [2, 2, 4, false, true], [2, 2, 7, false, true], [3, 3, 5, false, true],
     [4, 4, 12, true], [6, 6, 6, true], [8, 8, 3, true],
 ];
 const brightness = Array.from({length: 256}, (_, index)=>Math.sqrt(index + 6));
@@ -36,17 +38,25 @@ export function encodeadaptive(frames, input) {
         const delay = (Math.round((frame + 1) * 100 / fps) - Math.round(frame * 100 / fps)) * 10;
         const samples = new Map();
         const options = [];
-        for (const [stepx, stepy, colors, curved] of candidates) {
+        const reference = scorereference(pixels, width);
+        let accents = null;
+        for (const [stepx, stepy, colors, curved, protect] of candidates) {
             const key = stepx * 16 + stepy;
             if (!samples.has(key)) samples.set(key, sampleblocks(pixels, width, height, stepx, stepy));
             const curvedkey = key | 256;
             if (curved && !samples.has(curvedkey)) samples.set(curvedkey, applycurve(samples.get(key)));
             const sample = samples.get(curved ? curvedkey : key);
             const palette = quantize(sample, colors, {format: "rgb444"});
+            if (protect) {
+                accents ??= accentcolors(sample);
+                for (const color of accents) {
+                    if (palette.every(entry=>(entry[0] - color[0]) ** 2 + (entry[1] - color[1]) ** 2 + (entry[2] - color[2]) ** 2 > 500)) palette.push(color);
+                }
+            }
             const mapping = applypalette(sample, palette, "rgb444");
             const indices = stepx === 1 && stepy === 1 ? mapping : expandblocks(mapping, expanded, width, height, stepx, stepy);
             const colorsrgb = curved ? palette.map(color=>color.map(channel=>uncurve[channel])) : palette;
-            const error = paletteerror(pixels, indices, colorsrgb);
+            const error = paletteerror(pixels, indices, colorsrgb, reference, width);
             probe.reset();
             probe.writeFrame(indices, width, height, {palette: colorsrgb, delay, dispose: 1, colorDepth: Math.max(2, Math.ceil(Math.log2(colorsrgb.length)))});
             const size = probe.bytesView().length;
@@ -65,12 +75,30 @@ export function encodeadaptive(frames, input) {
     const selected = selectframes(choices, budget);
     if (!selected) return null;
 
+    const result = packframes(selected, width, height);
+    if (input.sharebudget) {
+        result.variants = [];
+        const sizes = new Set([result.gif.byteLength]);
+        for (const scale of [0.55, 0.8, 1.35, 1.9]) {
+            const selection = selectframes(choices, Math.floor(input.sharebudget * scale));
+            if (!selection) continue;
+            const size = selection.reduce((sum, option)=>sum + option.size, 14);
+            if (sizes.has(size)) continue;
+            sizes.add(size);
+            const variant = packframes(selection, width, height);
+            result.variants.push({gif: variant.gif, size, error: variant.error});
+        }
+    }
+    return result;
+}
+
+function packframes(selected, width, height) {
     const output = gifencoder({auto: false});
     output.writeHeader();
     output.stream.writeBytes([width & 255, width >> 8, height & 255, height >> 8, 112, 0, 0]);
     for (const option of selected) output.stream.writeBytesView(option.frame);
     output.finish();
-    const averagecolors = selected.reduce((sum, option)=>sum + option.colors, 0) / count;
+    const averagecolors = selected.reduce((sum, option)=>sum + option.colors, 0) / selected.length;
     const error = selected.reduce((sum, option)=>sum + option.error, 0);
     return {gif: output.bytes(), colors: selected.at(-1).colors, averagecolors, error};
 }
@@ -128,64 +156,58 @@ function expandblocks(mapping, expanded, width, height, stepx, stepy) {
     return expanded;
 }
 
-function paletteerror(pixels, indices, palette) {
+function accentcolors(pixels) {
+    const bins = Array.from({length: 7}, ()=>[0, 0, 0, 0]);
+    for (let offset = 0; offset < pixels.length; offset += 4) {
+        const red = pixels[offset], green = pixels[offset + 1], blue = pixels[offset + 2];
+        const high = Math.max(red, green, blue), low = Math.min(red, green, blue);
+        const spread = high - low;
+        let group = 6;
+        if (spread >= 32 && high >= 104) {
+            const hue = high === red ? (green - blue) / spread
+                : high === green ? 2 + (blue - red) / spread : 4 + (red - green) / spread;
+            group = (Math.round(hue) + 6) % 6;
+        } else if (low < 207) continue;
+        const bin = bins[group];
+        bin[0] += red;
+        bin[1] += green;
+        bin[2] += blue;
+        bin[3] += 1;
+    }
+    const minimum = Math.max(3, Math.round(pixels.length * 0.00011));
+    return bins.filter(bin=>bin[3] >= minimum).map(bin=>bin.slice(0, 3).map(sum=>Math.round(sum / bin[3])));
+}
+
+function scorereference(pixels, width) {
+    const count = Math.ceil(pixels.length / 44);
+    const reference = new Float32Array(count * 3);
+    const light = index=>0.299 * brightness[pixels[index]] + 0.587 * brightness[pixels[index + 1]] + 0.114 * brightness[pixels[index + 2]];
+    for (let i = 0, offset = 0; i < count; i += 1, offset += 44) {
+        const red = pixels[offset], green = pixels[offset + 1], blue = pixels[offset + 2];
+        const high = Math.max(red, green, blue), low = Math.min(red, green, blue);
+        reference[i * 3] = low >= 207 || (high >= 104 && high - low >= 32) ? 1.75 : 1;
+        const value = light(offset);
+        reference[i * 3 + 1] = offset / 4 % width ? value - light(offset - 4) : 0;
+        reference[i * 3 + 2] = offset >= width * 4 ? value - light(offset - width * 4) : 0;
+    }
+    return reference;
+}
+
+function paletteerror(pixels, indices, palette, reference, width) {
     const lightpalette = palette.map(color=>color.map(channel=>brightness[channel]));
+    const luma = lightpalette.map(([red, green, blue])=>0.299 * red + 0.587 * green + 0.114 * blue);
     let error = 0;
-    for (let index = 0; index < indices.length; index += 11) {
+    for (let index = 0, sample = 0; index < indices.length; index += 11, sample += 3) {
         const color = lightpalette[indices[index]];
         const pixel = index * 4;
         const red = brightness[pixels[pixel]] - color[0];
         const green = brightness[pixels[pixel + 1]] - color[1];
         const blue = brightness[pixels[pixel + 2]] - color[2];
-        error += 1.05 * red ** 2 + 1.15 * green ** 2 + 0.8 * blue ** 2;
+        const value = luma[indices[index]];
+        const horizontal = index % width ? value - luma[indices[index - 1]] - reference[sample + 1] : 0;
+        const vertical = index >= width ? value - luma[indices[index - width]] - reference[sample + 2] : 0;
+        error += reference[sample] * (1.05 * red ** 2 + 1.15 * green ** 2 + 0.8 * blue ** 2)
+            + 0.45 * (horizontal ** 2 + vertical ** 2);
     }
     return error;
-}
-
-/*//////////////////////////////////////////////////////////////////////*/
-
-function selectframes(choices, budget) {
-    const smallest = choices.map(options=>options[0]);
-    const largest = choices.map(options=>options.at(-1));
-    const bytes = frames=>frames.reduce((sum, option)=>sum + option.size, 0);
-    if (bytes(smallest) > budget) return null;
-    if (bytes(largest) <= budget) return largest;
-
-    let selected = smallest;
-    let low = 0;
-    let high = Math.max(...smallest.map(option=>option.error));
-    for (let iteration = 0; iteration < 24; iteration += 1) {
-        const rate = (low + high) / 2;
-        const selection = choices.map(options=>options.reduce((first, second)=>
-            second.error + rate * second.size < first.error + rate * first.size ? second : first
-        ));
-        if (bytes(selection) > budget) low = rate;
-        else {
-            selected = selection;
-            high = rate;
-        }
-    }
-
-    let available = budget - bytes(selected);
-    while (available > 0) {
-        let best = null;
-        let bestindex = 0;
-        let bestrate = 0;
-        choices.forEach((options, index)=>{
-            const current = selected[index];
-            for (const option of options) {
-                const extra = option.size - current.size;
-                if (extra <= 0 || extra > available) continue;
-                const rate = (current.error - option.error) / extra;
-                if (rate <= bestrate) continue;
-                best = option;
-                bestindex = index;
-                bestrate = rate;
-            }
-        });
-        if (!best) break;
-        available -= best.size - selected[bestindex].size;
-        selected[bestindex] = best;
-    }
-    return selected;
 }

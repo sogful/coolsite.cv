@@ -23,8 +23,10 @@ self.addEventListener("message", async event=>{
         const parsed = inspectgif(result.gif);
         const size = 32 + parsed.frames.reduce((total, frame)=>total + frame.control.length + frame.descriptor.length + frame.palette.length + frame.data.length, 0);
         const transfer = [result.gif.buffer];
-        if (input.budget) transfer.push(frames.buffer);
-        self.postMessage({type: "encoded", start: input.start, count: input.count, colors: result.colors, averagecolors: result.averagecolors, paletteerror: result.error, bytes: size, frames: input.budget ? frames.buffer : null, gif: result.gif.buffer, elapsed: performance.now() - started, upgrade: input.upgrade || false}, transfer);
+        for (const variant of result.variants || []) transfer.push(variant.gif.buffer);
+        const keepframes = input.budget && !input.sharebudget;
+        if (keepframes) transfer.push(frames.buffer);
+        self.postMessage({type: "encoded", start: input.start, count: input.count, colors: result.colors, averagecolors: result.averagecolors, paletteerror: result.error, bytes: size, variants: result.variants, frames: keepframes ? frames.buffer : null, gif: result.gif.buffer, elapsed: performance.now() - started, upgrade: input.upgrade || false}, transfer);
     } catch (error) {
         self.postMessage({error: error.message || String(error)});
     }

@@ -1,3 +1,4 @@
+import {selectframes} from "./palettebudget.js";
 import {joingifs, inspectgif} from "./gifformat.js";
 
 export function createconverter() {
@@ -34,6 +35,8 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
         const cached = [];
         const framecount = Math.max(2, Math.round(settings.duration * settings.fps));
         const target = settings.autolimit ? Math.floor(settings.limit) - 1024 : 0;
+        const variants = new Map();
+        const sharebudget = settings.adaptive && !settings.sticker && target > 0 && target <= 32 * 1024 * 1024;
         let decoded = false;
         let completed = 0;
         let dispatched = 0;
@@ -66,11 +69,20 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                 const budget = target ? Math.max(1, Math.floor((target - settledbytes - reserved) * batch.count / (framecount - dispatched))) : 0;
                 item.budget = budget;
                 dispatched += batch.count;
-                item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, adaptive: settings.adaptive, colors, budget}, [batch.frames]);
+                item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, adaptive: settings.adaptive, sharebudget: sharebudget ? target * batch.count / framecount : 0, colors, budget}, [batch.frames]);
             }
             if (!decoded || completed !== framecount || pool.some(item=>!item.ready || item.busy)) return;
             try {
-                const ordered = [...parts.entries()].sort((first, second)=>first[0] - second[0]).map(item=>item[1]);
+                const sorted = [...parts.entries()].sort((first, second)=>first[0] - second[0]);
+                let ordered = sorted.map(item=>item[1]);
+                if (variants.size) {
+                    const choices = sorted.map(([start, gif])=>variants.get(start)?.options || [{gif, size: gif.byteLength, error: 0}]);
+                    const selection = selectframes(choices, target);
+                    if (selection) {
+                        const baseline = sorted.reduce((sum, [start])=>sum + (variants.get(start)?.baseline || 0), 0);
+                        if (selection.reduce((sum, option)=>sum + option.error, 0) < baseline) ordered = selection.map(option=>option.gif);
+                    }
+                }
                 const duration = settings.speed && settings.speed !== 1
                     ? Math.max(settings.duration, Math.ceil(framecount * 100 / settings.fps) / 100)
                     : settings.duration;
@@ -132,6 +144,16 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                 }
                 try {
                     inspectgif(reply.gif);
+                    if (reply.variants?.length) {
+                        const gif = new Uint8Array(reply.gif);
+                        const options = [...reply.variants, {gif, size: gif.byteLength, error: reply.paletteerror}];
+                        options.sort((first, second)=>first.size - second.size || first.error - second.error);
+                        const useful = [];
+                        for (const option of options) {
+                            if (!useful.length || option.error < useful.at(-1).error) useful.push(option);
+                        }
+                        variants.set(reply.start, {options: useful, baseline: reply.paletteerror});
+                    }
                     const prior = item.upgrade;
                     const better = prior && (reply.paletteerror !== undefined
                         ? prior.paletteerror === undefined || reply.paletteerror < prior.paletteerror
