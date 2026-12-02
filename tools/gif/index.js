@@ -34,11 +34,15 @@ const autofpsinput = document.querySelector("#autofps");
 const loopinput = document.querySelector("#loop");
 const limitinput = document.querySelector("#limit");
 const autolimitinput = document.querySelector("#autolimit");
+const speedinput = document.querySelector(".speed");
+const adaptiveinput = document.querySelector(".adaptive");
 const automaticmemorybudget = 1024 * 1024 * 1024;
 const outputedges = [256, 320, 426, 640, 854, 960, 1280, 1920, 2560, 3840, 5120];
 const cropratios = ["source", "free", "1:1", "4:5", "5:4", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "16:10", "18:9", "19.5:9", "21:9", "32:9", "69:9"];
 
 let fileurl = null;
+let videoinput = null;
+let inputworker = null;
 let sourcevideo = null;
 let outputurl = null;
 let currentconversion = null;
@@ -48,6 +52,7 @@ let progressstage = "preparing conversion";
 let conversionstarted = 0;
 let cropstate = null;
 let selectededge = "640";
+let exactsize = null;
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -59,10 +64,14 @@ window.addEventListener("pageshow", event=>{
 videofile.addEventListener("change", ()=>{
     const file = videofile.files[0];
     filesize.textContent = file ? ` (${formatbytes(file.size)})` : "";
+    inputworker?.terminate();
+    inputworker = null;
     if (fileurl) URL.revokeObjectURL(fileurl);
-    fileurl = file ? URL.createObjectURL(file) : null;
+    fileurl = null;
+    videoinput = null;
     cropstate = null;
     selectededge = "640";
+    exactsize = null;
     if (outputurl) URL.revokeObjectURL(outputurl);
     outputurl = null;
     output.replaceChildren();
@@ -71,6 +80,23 @@ videofile.addEventListener("change", ()=>{
     sourcevideo = null;
     showvideo();
     updateestimate();
+    status.textContent = "";
+    if (!file) return;
+    if (/\.(mkv|webm)$/i.test(file.name) || /matroska|webm/i.test(file.type)) {
+        status.textContent = "preparing video preview";
+        const worker = new Worker(new URL("./remuxworker.js", import.meta.url), {type: "module"});
+        inputworker = worker;
+        const complete = (video, message)=> {
+            if (worker !== inputworker) return;
+            worker.terminate();
+            inputworker = null;
+            status.textContent = message || "";
+            if (video) loadvideo(video);
+        };
+        worker.onmessage = ({data})=>complete(data.file, data.error);
+        worker.onerror = ()=>complete(null, "could not prepare the selected video");
+        worker.postMessage(file);
+    } else loadvideo(file);
 });
 
 [autofpsinput].forEach(input=>{
@@ -99,9 +125,18 @@ trimendinput.addEventListener("input", ()=>syncsliderrange("end"));
 trimleft.addEventListener("click", ()=>playtrimedge("start"));
 trimright.addEventListener("click", ()=>playtrimedge("end"));
 
-[fpsinput, limitinput, autolimitinput].forEach(input=>{
+[fpsinput, limitinput].forEach(input=>{
     input.addEventListener("input", updateestimate);
     input.addEventListener("change", updateestimate);
+});
+
+autolimitinput.addEventListener("change", syncautomaticinputs);
+speedinput.addEventListener("input", ()=> {
+    if (sourcevideo) {
+        sourcevideo.defaultPlaybackRate = conversionspeed();
+        sourcevideo.playbackRate = sourcevideo.defaultPlaybackRate;
+    }
+    updateestimate();
 });
 
 stopbutton.addEventListener("click", ()=>{
@@ -133,7 +168,7 @@ convert.addEventListener("click", async ()=>{
     try {
         sourcevideo.pause();
         currentconversion = new AbortController();
-        const file = await convertvideo(videofile.files[0], settings, setprogress, currentconversion.signal);
+        const file = await convertvideo(videoinput, settings, setprogress, currentconversion.signal);
         if (!running) return;
         showoutput(file, settings);
         if (!running) return;
@@ -156,6 +191,12 @@ convert.addEventListener("click", async ()=>{
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+function loadvideo(file) {
+    videoinput = file;
+    fileurl = URL.createObjectURL(file);
+    showvideo();
+}
+
 function showvideo(){
     videostage.replaceChildren();
     preview.hidden = !fileurl;
@@ -169,7 +210,12 @@ function showvideo(){
     video.muted = true;
     video.playsInline = true;
     video.preload = "metadata";
+    video.defaultPlaybackRate = conversionspeed();
+    video.playbackRate = video.defaultPlaybackRate;
     video.src = fileurl;
+    video.addEventListener("error", ()=> {
+        if (video === sourcevideo) status.textContent = "this browser could not open the selected video";
+    });
     video.addEventListener("timeupdate", ()=>{
         restricttotrim(video);
         updateplayhead(video);
@@ -179,9 +225,11 @@ function showvideo(){
     const controls = document.createElement("div");
     controls.className = "cropcontrols";
     const resolutionselect = document.createElement("select");
+    resolutionselect.className = "resolutions";
     const sizelabel = document.createElement("label");
     sizelabel.append("size ", resolutionselect);
     const aspectselect = document.createElement("select");
+    aspectselect.className = "aspects";
     const croplabel = document.createElement("label");
     croplabel.append("crop ", aspectselect);
     for (const ratio of cropratios) {
@@ -190,7 +238,21 @@ function showvideo(){
         option.textContent = ratio === "source" ? "none" : ratio === "free" ? "free crop" : ratio;
         aspectselect.append(option);
     }
-    controls.append(sizelabel, croplabel);
+    const dimensions = document.createElement("div");
+    dimensions.className = "dimensions";
+    dimensions.hidden = true;
+    for (const axis of ["width", "height"]) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.className = "output" + axis;
+        input.type = "number";
+        input.min = "1";
+        input.max = "5120";
+        input.step = "1";
+        label.append(axis + " ", input);
+        dimensions.append(label);
+    }
+    controls.append(sizelabel, croplabel, dimensions);
     const overlay = document.createElement("div");
     overlay.className = "cropoverlay";
     const cropbox = document.createElement("div");
@@ -203,21 +265,57 @@ function showvideo(){
     videostage.append(controls, stage);
     video.addEventListener("loadedmetadata", ()=>{
         setuptrim(video);
-        setupcrop(video, resolutionselect, aspectselect, cropbox);
+        setupcrop(video, resolutionselect, aspectselect, cropbox, dimensions);
     }, {once: true});
 }
 
-function setupcrop(video, resolutionselect, aspectselect, cropbox){
+function setupcrop(video, resolutionselect, aspectselect, cropbox, dimensions){
+    const croplabel = aspectselect.closest("label");
+    const width = dimensions.querySelector(".outputwidth");
+    const height = dimensions.querySelector(".outputheight");
+    let priorstate = null;
+    const setdimensions = ()=> {
+        if (!exactsize) return;
+        exactsize = {
+            width: Math.round(numbervalue(width, exactsize.width, 1, 5120)),
+            height: Math.round(numbervalue(height, exactsize.height, 1, 5120)),
+        };
+        cropstate = centeredcrop(exactsize.width / exactsize.height, sourceratio);
+        refresh();
+    };
     const sourceratio = video.videoWidth / video.videoHeight;
     const refresh = ()=>{
         updatecropbox(cropbox);
-        updateresolutions(resolutionselect, video);
+        if (!exactsize) updateresolutions(resolutionselect, video);
         updateestimate();
     };
     resolutionselect.addEventListener("change", ()=>{
-        selectededge = resolutionselect.value;
-        updateestimate();
+        const edge = resolutionselect.value;
+        if (edge === "custom") {
+            priorstate = cropstate;
+            exactsize = currentresolution(video);
+            width.value = exactsize.width;
+            height.value = exactsize.height;
+            dimensions.hidden = false;
+            croplabel.hidden = true;
+            setdimensions();
+        } else {
+            if (exactsize) cropstate = priorstate;
+            exactsize = null;
+            dimensions.hidden = true;
+            croplabel.hidden = false;
+            selectededge = edge;
+            refresh();
+        }
     });
+    for (const input of [width, height]) {
+        input.addEventListener("input", setdimensions);
+        input.addEventListener("change", ()=> {
+            setdimensions();
+            width.value = exactsize.width;
+            height.value = exactsize.height;
+        });
+    }
     aspectselect.addEventListener("change", ()=>{
         const ratio = aspectselect.value;
         cropstate = ratio === "source" || ratio === "free" ? null : centeredcrop(ratio, sourceratio);
@@ -228,7 +326,7 @@ function setupcrop(video, resolutionselect, aspectselect, cropbox){
     let priorcrop = null;
     video.addEventListener("pointerdown", event=>{
         const bounds = video.getBoundingClientRect();
-        if (aspectselect.value === "source" || event.button !== 0
+        if ((!exactsize && aspectselect.value === "source") || event.button !== 0
             || event.clientY > bounds.bottom - Math.min(44, bounds.height * .25) || event.target !== video) return;
         dragstart = cropcoordinate(event, bounds);
         priorcrop = cropstate;
@@ -237,7 +335,8 @@ function setupcrop(video, resolutionselect, aspectselect, cropbox){
     video.addEventListener("pointermove", event=>{
         if (!dragstart) return;
         const bounds = video.getBoundingClientRect();
-        const ratio = aspectselect.value === "free" ? null : rationumber(aspectselect.value) / sourceratio;
+        const ratio = exactsize ? exactsize.width / exactsize.height / sourceratio
+            : aspectselect.value === "free" ? null : rationumber(aspectselect.value) / sourceratio;
         cropstate = cropfromdrag(dragstart, cropcoordinate(event, bounds), ratio);
         updatecropbox(cropbox);
         event.preventDefault();
@@ -268,6 +367,10 @@ function updateresolutions(select, video){
         option.textContent = `${width}x${height}${edge === "source" ? " (full size)" : ""}`;
         select.append(option);
     }
+    const custom = document.createElement("option");
+    custom.value = "custom";
+    custom.textContent = "custom";
+    select.append(custom);
     select.value = edges.includes(Number(selectededge)) ? selectededge : "source";
 }
 
@@ -435,11 +538,12 @@ function restricttotrim(video){
 
 function syncautomaticinputs(){
     fpsinput.disabled = autofpsinput.checked;
+    adaptiveinput.disabled = !autolimitinput.checked;
 }
 
 function updateestimate(){
     const video = sourcevideo;
-    const duration = video && Number.isFinite(video.duration) ? selectedduration(video) : numbervalue(durationinput, 3, 0.001);
+    const duration = (video && Number.isFinite(video.duration) ? selectedduration(video) : numbervalue(durationinput, 3, 0.001)) / conversionspeed();
     const resolution = currentresolution(video);
     const settings = resolveautosettings({
         duration,
@@ -458,7 +562,8 @@ function updateestimate(){
 function readsettings(video){
     const start = numbervalue(startinput, 0, 0, video.duration);
     const end = fulldurationinput.checked ? video.duration : numbervalue(endinput, video.duration, 0, video.duration);
-    const duration = end - start;
+    const speed = conversionspeed();
+    const duration = (end - start) / speed;
     if (!Number.isFinite(duration) || duration <= 0) {
         status.textContent = "the trim range has no video";
         return null;
@@ -481,10 +586,12 @@ function readsettings(video){
     return {
         ...settings,
         start,
-        duration,
+        end,
+        speed,
         crop: sourcecrop(video),
         loop: loopinput.checked,
         autolimit: autolimitinput.checked,
+        adaptive: autolimitinput.checked && adaptiveinput.checked,
     };
 }
 
@@ -509,6 +616,7 @@ function findmaximumfps(width, height, duration){
 }
 
 function currentresolution(video, edge = selectededge){
+    if (exactsize) return exactsize;
     if (!video?.videoWidth) return {width: 640, height: 360};
     const crop = sourcecrop(video);
     const width = crop?.width ?? video.videoWidth;
@@ -533,6 +641,10 @@ function estimateframememory(settings){
 
 function memorymessage(settings, memory){
     return `${settings.width}x${settings.height} at ${settings.fps}fps needs about ${formatbytes(memory)} before conversion. Choose a smaller resolution, lower fps, or a shorter range.`;
+}
+
+function conversionspeed(){
+    return numbervalue(speedinput, 1, 0.25, 16);
 }
 
 function selectedduration(video){

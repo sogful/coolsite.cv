@@ -26,6 +26,12 @@
 .preview {
     margin-top: 0.75em;
 }
+.speed {width: 4.5em}
+.dimensions:not([hidden]) {
+    display: flex; flex-wrap: wrap;
+    align-items: center; gap: 0.7em 1.2em;
+}
+.dimensions input {width: 5em}
 .previewmedia {
     display: block; max-width: 100%;
     background: #000000;
@@ -49,7 +55,7 @@
 }
 .cropoverlay {
     position: absolute; inset: 0;
-    pointer-events: none;
+    overflow: hidden; pointer-events: none;
 }
 .cropbox {
     position: absolute; display: none;

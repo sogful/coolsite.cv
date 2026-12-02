@@ -41,11 +41,14 @@ async function decodevideo({file, settings}) {
     if (!supported.supported) throw new Error("this browser cannot decode the selected video codec");
     const samples = parser.getTrackSamplesInfo(track.id);
     const scale = track.timescale;
+    const sourceend = settings.end ?? settings.start + settings.duration;
+    const sourceinterval = (settings.speed ?? 1) / settings.fps;
+    const sampletime = index=>(settings.start + index * sourceinterval) * 1000000;
     let first = 0;
     let last = samples.length;
     for (let index = 0; index < samples.length; index += 1) {
         if (samples[index].is_sync && samples[index].cts / scale <= settings.start) first = index;
-        if (samples[index].dts / scale > settings.start + settings.duration + 1) {
+        if (samples[index].dts / scale > sourceend + 1) {
             last = index;
             break;
         }
@@ -53,6 +56,7 @@ async function decodevideo({file, settings}) {
     const canvas = new OffscreenCanvas(settings.width, settings.height);
     const context = canvas.getContext("2d", {alpha: false, willReadFrequently: true});
     context.fillStyle = "#000";
+    if (settings.adaptive) context.imageSmoothingQuality = "high";
     const framebytes = settings.width * settings.height * 4;
     const framecount = Math.max(2, Math.round(settings.duration * settings.fps));
     const batchsize = Math.min(12, Math.max(1, Math.floor(48 * 1024 * 1024 / framebytes)), Math.ceil(framecount / 2));
@@ -91,7 +95,7 @@ async function decodevideo({file, settings}) {
         output(frame) {
             try {
                 if (previous) {
-                    while (count < framecount && (settings.start + count / settings.fps) * 1000000 < frame.timestamp - 1) capture(previous);
+                    while (count < framecount && sampletime(count) < frame.timestamp - 1) capture(previous);
                     previous.close();
                 }
                 previous = frame;
@@ -132,11 +136,11 @@ async function decodevideo({file, settings}) {
         await decoder.flush();
         if (failure) throw failure;
         if (previous) {
-            const end = previous.timestamp + (previous.duration || 1000000 / settings.fps);
-            const requestedend = (settings.start + settings.duration) * 1000000;
+            const end = previous.timestamp + (previous.duration || sourceinterval * 1000000);
+            const requestedend = sourceend * 1000000;
             const tail = requestedend - end;
             const lastsample = tail <= 250000 ? requestedend : end;
-            while (count < framecount && (settings.start + count / settings.fps) * 1000000 < lastsample) capture(previous);
+            while (count < framecount && sampletime(count) < lastsample) capture(previous);
         }
         if (count !== framecount) throw new Error(`the video decoder returned ${count} of ${framecount} requested frames`);
         if (!settings.sticker && framecount > settings.fps * 2 && signatures.size < 2) throw new Error("the video decoder returned only one repeated image. no gif was saved.");

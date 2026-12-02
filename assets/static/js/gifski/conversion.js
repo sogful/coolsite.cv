@@ -66,13 +66,16 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                 const budget = target ? Math.max(1, Math.floor((target - settledbytes - reserved) * batch.count / (framecount - dispatched))) : 0;
                 item.budget = budget;
                 dispatched += batch.count;
-                item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, colors, budget}, [batch.frames]);
+                item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, adaptive: settings.adaptive, colors, budget}, [batch.frames]);
             }
             if (!decoded || completed !== framecount || pool.some(item=>!item.ready || item.busy)) return;
             try {
                 const ordered = [...parts.entries()].sort((first, second)=>first[0] - second[0]).map(item=>item[1]);
-                const output = joingifs(ordered, settings);
-                if (settings.autolimit && output.size > settings.limit) throw new Error("the GIF exceeds the selected size limit");
+                const duration = settings.speed && settings.speed !== 1
+                    ? Math.max(settings.duration, Math.ceil(framecount * 100 / settings.fps) / 100)
+                    : settings.duration;
+                const output = joingifs(ordered, {...settings, duration});
+                if (settings.autolimit && output.size >= settings.limit) throw new Error("the GIF exceeds the selected size limit");
                 if (target && settings.limit - output.size > 100000 && cached.length) {
                     const batch = cached.shift();
                     const budget = batch.bytes + target - output.size;
@@ -80,7 +83,7 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                     item.busy = true;
                     item.upgrade = batch;
                     onprogress(98, "improving GIF quality", `${completed}/${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps`);
-                    item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, budget, upgrade: true}, [batch.frames]);
+                    item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, adaptive: settings.adaptive, budget, upgrade: true}, [batch.frames]);
                     return;
                 }
                 onprogress(99, "checking GIF", `${completed}/${framecount} frames`);
@@ -129,8 +132,12 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                 }
                 try {
                     inspectgif(reply.gif);
-                    if (!reply.upgrade || (reply.averagecolors > item.upgrade.averagecolors
-                        && reply.gif.byteLength > parts.get(reply.start).byteLength)) {
+                    const prior = item.upgrade;
+                    const better = prior && (reply.paletteerror !== undefined
+                        ? prior.paletteerror === undefined || reply.paletteerror < prior.paletteerror
+                        : prior.paletteerror === undefined && reply.averagecolors > prior.averagecolors
+                            && reply.gif.byteLength > parts.get(reply.start).byteLength);
+                    if (!reply.upgrade || better) {
                         parts.set(reply.start, new Uint8Array(reply.gif));
                     }
                     item.upgrade = null;
@@ -138,9 +145,12 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                     if (!reply.upgrade) {
                         completed += reply.count;
                         settledbytes += reply.bytes;
-                        if (reply.frames && reply.averagecolors < 200) {
-                            cached.push({frames: reply.frames, start: reply.start, count: reply.count, colors: reply.colors, averagecolors: reply.averagecolors, bytes: reply.bytes});
-                            cached.sort((first, second)=>first.averagecolors - second.averagecolors);
+                        if (reply.frames && (settings.adaptive || reply.averagecolors < 200)) {
+                            cached.push({frames: reply.frames, start: reply.start, count: reply.count, colors: reply.colors, averagecolors: reply.averagecolors, paletteerror: reply.paletteerror, bytes: reply.bytes});
+                            cached.sort((first, second)=> {
+                                if (!settings.adaptive) return first.averagecolors - second.averagecolors;
+                                return (second.paletteerror ?? Infinity) / second.count - (first.paletteerror ?? Infinity) / first.count;
+                            });
                             if (cached.length > 3) cached.pop();
                         }
                     }
