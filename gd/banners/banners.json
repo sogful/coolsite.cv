@@ -54,6 +54,12 @@
     "macro": true
   },
   {
+    "slug": "shukketsu",
+    "name": "Shukketsu",
+    "files": [],
+    "creator": "MadisonYuko"
+  },
+  {
     "slug": "acu",
     "name": "Acu",
     "files": [
@@ -128,6 +134,14 @@
     "submitter": "AH3NOBARBUS0_o"
   },
   {
+    "slug": "kowareta",
+    "name": "Kowareta",
+    "files": [
+      "15-small"
+    ],
+    "creator": "gablor"
+  },
+  {
     "slug": "sakupen-hell",
     "name": "Sakupen Hell",
     "files": [
@@ -135,5 +149,43 @@
     ],
     "creator": "TrusTa",
     "macro": true
+  },
+  {
+    "slug": "tower-descent",
+    "name": "tower descent",
+    "files": [
+      "15-small"
+    ],
+    "creator": "pocke"
+  },
+  {
+    "slug": "yoy-did",
+    "name": "yoy did",
+    "files": [],
+    "submitter": "internetprsn1"
+  },
+  {
+    "slug": "final-destination-1",
+    "name": "final destination",
+    "files": [],
+    "folder": "final-destination",
+    "prefix": "1-",
+    "cut": "91.64–100%",
+    "submitter": "azy61b"
+  },
+  {
+    "slug": "final-destination-2",
+    "name": "final destination",
+    "files": [],
+    "folder": "final-destination",
+    "prefix": "2-",
+    "cut": "27.27–50.55%",
+    "submitter": "azy61b"
+  },
+  {
+    "slug": "s33k-h3lp",
+    "name": "s33k h3lp",
+    "files": [],
+    "submitter": "diamond_dance_"
   }
 ]
