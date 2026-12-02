@@ -117,5 +117,23 @@
     "folder": "firework",
     "prefix": "long-",
     "submitter": "4cocoya"
+  },
+  {
+    "slug": "slaughterhouse",
+    "name": "Slaughterhouse",
+    "files": [
+      "15-small"
+    ],
+    "creator": "IcEDCave",
+    "submitter": "AH3NOBARBUS0_o"
+  },
+  {
+    "slug": "sakupen-hell",
+    "name": "Sakupen Hell",
+    "files": [
+      "15-small"
+    ],
+    "creator": "TrusTa",
+    "macro": true
   }
 ]
