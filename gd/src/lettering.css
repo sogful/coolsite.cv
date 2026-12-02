@@ -121,3 +121,23 @@ pusab {
   .gdlogo[data-text],
   .gdlogoface { filter: none; }
 }
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.gdink {
+  position: absolute; left: 50%;
+  top: 50%; transform: translate(-50%,-50%);
+  pointer-events: none; max-width: none;
+}
+
+@media (forced-colors: none) {
+  pusab.gdprinted {
+    -webkit-text-fill-color: transparent; -webkit-text-stroke-width: 0;
+    text-shadow: none;
+  }
+  .gdprinted > .gdgoldface, .gdprinted > .gdgoldoutline { opacity: 0; }
+}
+
+@media (forced-colors: active) {
+  .gdink { display: none; }
+}
