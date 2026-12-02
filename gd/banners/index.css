@@ -1,0 +1,47 @@
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+body {
+  margin: 0; min-height: 100vh;
+  font-family: aller,sans-serif; background-attachment: fixed;
+}
+.banners { padding: 2rem .6rem; text-align: center; }
+.hero h1 { margin: 0; font-size: clamp(3rem,9vw,5rem); }
+.hero .gdlogo { font-size: inherit; }
+.hero p { margin: .8rem 0 1.5rem; }
+.hero a { color: #ffd748; font: inherit; }
+.gallery {
+  display: flex; flex-wrap: wrap;
+  justify-content: center; align-items: flex-start;
+  gap: .8rem;
+}
+.gallery-status:empty { display: none; }
+.banner {
+  position: relative; isolation: isolate;
+  overflow: hidden; border-radius: .75rem;
+  display: grid; justify-items: center;
+  padding: .85rem 1rem; gap: .28rem;
+  background: #121019; color: white;
+  box-shadow: 0 2px 5px #001d49;
+}
+.banner h2 { margin: 0; line-height: 1; }
+.banner h2 pusab { font-size: 1.65rem; }
+.banner > .gdgold { font-size: 1rem; }
+.banner-preview {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; opacity: .45;
+  z-index: -1; pointer-events: none;
+}
+.downloads { display: flex; gap: .28rem; }
+.downloads .gdbutton {
+  box-sizing: border-box; padding: .18em .5em;
+  font-size: 1.22rem; line-height: 1;
+  min-height: 0; height: 2em;
+  --gdbuttonrim: .55em;
+}
+.downloads.half .gdbutton { font-size: .61rem; }
+.downloads .gdgold { font-size: inherit; white-space: nowrap; }
+.banner footer { display: flex; gap: .7rem; }
+.banner footer a { font: .72rem aller,sans-serif; color: #fff; }
+.downloads .gdbutton { width: 5.5em; }
+
