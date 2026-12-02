@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "slug": "cobwebs",
+    "name": "Cobwebs",
+    "creator": "NineDice",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "macro": true
+  },
+  {
+    "slug": "unknown",
+    "name": "UNKNOWN",
+    "creator": "NineDice",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "macro": true
+  }
+]
