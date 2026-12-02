@@ -1,0 +1,257 @@
+[hidden] { display: none !important; }
+
+.gachapage {
+  min-height: 100dvh; margin: 0;
+  background-attachment: fixed; font: 1rem aller, sans-serif;
+}
+
+.gachamain {
+  width: min(71rem, calc(100% - 2rem)); margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem) 0 2rem;
+}
+
+.pagehead {
+  position: relative; display: grid;
+  justify-items: center; gap: .45rem;
+  margin-bottom: 1.25rem;
+}
+
+h1, h2, p { margin: 0; }
+.pagehead .oxygene, .pagehead .gdlogo { font-size: clamp(2.65rem, 10vw, 5rem); }
+
+.back {
+  position: absolute; left: 0;
+  top: .15rem;
+}
+.arrow-icon {
+  width: 45%; height: 45%;
+  background: url("../assets/svgs/arrow.svg") center / contain no-repeat;
+}
+
+.accessible, .backtext {
+  position: absolute; width: 1px;
+  height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.offlinestate {
+  min-height: 1.3em; font-size: .9rem;
+}
+.tabs {
+  display: flex; gap: .65rem;
+  justify-content: center; margin-bottom: .8rem;
+}
+.gachapage .gdbutton {
+  -webkit-text-stroke: .11em #284219; paint-order: stroke fill;
+  text-shadow: 0 1px #284219;
+}
+
+.tabs [aria-pressed="true"] {
+  color: #fff; filter: brightness(1.12);
+}
+
+.loader, .packsview, .collectionview, .carddialog {
+  padding: clamp(.9rem, 3vw, 1.65rem); box-sizing: border-box;
+}
+
+.loader {
+  display: grid; justify-items: center;
+  gap: .9rem; max-width: 42rem;
+  margin: 0 auto; text-align: center;
+}
+
+.progresslabel { width: min(100%, 24rem); }
+.loadprogress {
+  width: 100%; accent-color: #9af750;
+}
+.loader h2, .emptyreveal h2 {
+  font: clamp(1rem, 4.3vw, 1.65rem)/1.2 pusab, sans-serif; color: #ffdd68;
+}
+.loader p, .emptyreveal p, .poolnote, .collectionstatus { font-size: 1rem; }
+
+.packcontrols, .collectioncontrols {
+  display: grid; align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto; gap: .7rem;
+}
+
+.collectioncontrols { grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); }
+.field {
+  display: grid; gap: .35rem;
+  min-width: 0;
+}
+.field span { font-weight: 700; }
+.field .gdinput {
+  width: 100%; min-height: 2.65rem;
+  box-sizing: border-box; padding: .55rem;
+}
+.poolnote, .collectionstatus {
+  text-align: left; margin: .75rem 0;
+  color: #fff3d9;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.revealwell {
+  display: grid; align-items: center;
+  min-height: 17rem; padding: clamp(.7rem, 3vw, 1.2rem);
+  box-sizing: border-box; border: 1px solid #3e2115;
+  border-radius: .65rem; background: #4e2918;
+  box-shadow: inset 0 2px 5px #2d130b;
+}
+
+.emptyreveal {
+  display: grid; justify-items: center;
+  gap: .65rem; text-align: center;
+}
+.packart {
+  display: grid; place-items: center;
+  width: 5.5rem; aspect-ratio: 4 / 5;
+  border: .23rem solid #a6f74e; border-radius: .5rem;
+  color: #e7ff9b; font: 2.5rem pusab, sans-serif;
+  background: repeating-linear-gradient(135deg, #2d761c 0 12px, #27661c 12px 24px);
+  box-shadow: 0 4px #142d12, 0 6px 7px #281408;
+  transform: rotate(-8deg); margin-bottom: .4rem;
+}
+
+.pullgrid, .collectiongrid {
+  display: grid; gap: .7rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pullgrid:empty, .pullstatus:empty { display: none; }
+.pullstatus {
+  margin-top: .8rem; font-size: 1rem;
+}
+.card {
+  --cardcolor: #a4b8c8;
+  position: relative; display: grid;
+  grid-template-rows: auto 1fr; text-align: left;
+  padding: .3rem; width: 100%;
+  min-width: 0; min-height: 9rem;
+  color: #fff; background: #192138;
+  border: 2px solid var(--cardcolor); border-radius: .55rem;
+  box-shadow: 0 3px #271408; font: inherit;
+}
+
+.card:focus-visible {
+  outline: 2px solid #ffff96; outline-offset: 3px;
+}
+.card:hover { background: #26324f; }
+.card[data-difficulty="demon-easy"] { --cardcolor: #79d9ff; }
+.card[data-difficulty="demon-medium"] { --cardcolor: #c496ff; }
+.card[data-difficulty="demon-hard"] { --cardcolor: #ffad6b; }
+.card[data-difficulty="demon-insane"] { --cardcolor: #ff85bb; }
+.card[data-difficulty="demon-extreme"] { --cardcolor: #ff7272; }
+.card[data-foil] {
+  border-color: #fff083; box-shadow: 0 0 10px #ffdf70a0;
+}
+.card[data-missing] { opacity: .65; }
+
+.cardart {
+  aspect-ratio: 16 / 9; width: 100%;
+  display: grid; place-items: center;
+  position: relative; overflow: hidden;
+  border-radius: .27rem; color: #b2bbd3;
+  background: repeating-linear-gradient(135deg, #26314c 0 10px, #202a43 10px 20px);
+  font-size: .72rem;
+}
+
+.cardart img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+.cardbody {
+  display: grid; align-content: start;
+  gap: .24rem; padding: .45rem .23rem .25rem;
+  overflow-wrap: anywhere;
+}
+
+.cardname {
+  font-weight: 700; line-height: 1.1;
+}
+.cardcreator {
+  color: #e3e5f1; font-size: .78rem;
+}
+.cardtype {
+  color: var(--cardcolor); font-size: .77rem;
+}
+.cardtag {
+  position: absolute; top: .45rem;
+  left: .45rem; padding: .15rem .32rem;
+  border-radius: .25rem; background: #181d2eeb;
+  font-size: .72rem; color: #fff3a7;
+}
+
+.pullgrid .card {
+  animation: reveal .3s both; animation-delay: calc(var(--order) * 45ms);
+}
+@keyframes reveal {
+  from {
+    opacity: 0; transform: translateY(12px) scale(.94);
+  }
+  to {
+    opacity: 1; transform: none;
+  }
+}
+
+.pages {
+  display: flex; align-items: center;
+  justify-content: center; gap: .6rem;
+  margin-top: 1rem;
+}
+.pages .gdbutton { font-size: .85rem; }
+.carddialog {
+  width: min(25rem, calc(100% - 1.5rem)); max-height: 90dvh;
+}
+.carddialog::backdrop { background: #050d23c9; }
+.dialogbody {
+  display: grid; gap: .65rem;
+}
+.dialogbody p {
+  text-align: left; font-size: 1rem;
+}
+.dialogbody ul {
+  margin: 0; padding-left: 1.4rem;
+}
+.dialogactions {
+  display: flex; flex-wrap: wrap;
+  gap: .5rem; margin-top: 1rem;
+}
+.dialogactions .gdbutton { font-size: .9rem; }
+.sources {
+  margin: 1rem auto 0; width: fit-content;
+  font-size: .9rem;
+}
+.sourcelinks {
+  columns: 2; padding-left: 1.35rem;
+}
+.sourcelinks a {
+  color: #d7efff; font-size: inherit;
+}
+
+@media (max-width: 790px) {
+  .collectiongrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 610px) {
+  .back {
+    position: relative; inset: auto;
+    justify-self: start; grid-row: 1;
+  }
+  .pagehead { grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem; }
+  .pagehead h1 {
+    grid-column: 2; grid-row: 1;
+  }
+  .pagehead .gdlogo { font-size: clamp(1.7rem, 10vw, 3.35rem); }
+  .offlinestate { grid-column: 1 / -1; }
+  .collectioncontrols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .packcontrols { grid-template-columns: minmax(0, 1fr); }
+  .pullgrid, .collectiongrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .revealwell { min-height: 13rem; }
+  .sourcelinks { columns: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pullgrid .card { animation: none; }
+}

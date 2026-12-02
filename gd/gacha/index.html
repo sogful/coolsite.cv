@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>gd gacha</title>
+    <meta name="description" content="open geometry dash level card packs and build an offline collection">
+    <link rel="icon" href="../assets/images/favicons/gd.png">
+    <link rel="stylesheet" href="../src/global.css">
+    <link rel="stylesheet" href="../src/lettering.css">
+    <link rel="stylesheet" href="../src/theme.css">
+    <link rel="stylesheet" href="../src/controls.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="../src/lettering.js" defer></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="gdtheme gachapage">
+    <main class="gachamain">
+      <header class="pagehead">
+        <a class="back gdbutton gdcircle" href="../" title="gd stuff"><span class="backtext">gd stuff</span><span class="arrow-icon" aria-hidden="true"></span></a>
+        <h1><oxygene>GD Gacha</oxygene></h1>
+        <span class="offlinestate" role="status"></span>
+      </header>
+
+      <section class="gdpane loader">
+        <h2 class="loadtitle">setting up offline play</h2>
+        <p class="loadstatus" role="status">starting the service worker…</p>
+        <label class="progresslabel" hidden><span class="accessible">offline download progress</span><progress class="loadprogress"></progress></label>
+        <button class="gdbutton loadretry" type="button" hidden>retry</button>
+      </section>
+
+      <div class="game" hidden>
+        <nav class="tabs">
+          <button class="gdbutton viewpacks" type="button" aria-pressed="true">packs</button>
+          <button class="gdbutton viewcollection" type="button" aria-pressed="false">collection</button>
+        </nav>
+
+        <section class="gdpane packsview">
+          <div class="packcontrols">
+            <label class="field"><span>choose a pack</span><select class="gdinput packselect"></select></label>
+            <button class="gdbutton openpack" type="button">open pack</button>
+          </div>
+          <p class="poolnote"></p>
+          <div class="gachawell revealwell">
+            <div class="emptyreveal">
+              <span class="packart" aria-hidden="true"><span>★</span></span>
+              <h2>ready to pull?</h2>
+              <p>five cards per pack. open as many as you like.</p>
+            </div>
+            <div class="pullgrid"></div>
+          </div>
+          <p class="pullstatus" role="status"></p>
+        </section>
+
+        <section class="gdpane collectionview" hidden>
+          <div class="collectioncontrols">
+            <label class="field"><span>search cards</span><input class="gdinput cardsearch" type="search" placeholder="level, creator, or id"></label>
+            <label class="field"><span>show</span><select class="gdinput cardfilter">
+              <option value="owned">owned</option>
+              <option value="all">all cards</option>
+              <option value="missing">missing</option>
+              <option value="foil">foils</option>
+              <option value="favorites">favorites</option>
+            </select></label>
+            <label class="field"><span>pack</span><select class="gdinput collectionpack"></select></label>
+            <label class="field"><span>sort by</span><select class="gdinput cardsort">
+              <option value="recent">recent pulls</option>
+              <option value="name">level name</option>
+              <option value="count">copies</option>
+              <option value="rank">pack rank</option>
+            </select></label>
+          </div>
+          <p class="collectionstatus" role="status"></p>
+          <div class="collectiongrid"></div>
+          <div class="pages" hidden>
+            <button type="button" class="gdbutton prevpage">previous</button>
+            <span class="pagenumber"></span>
+            <button type="button" class="gdbutton nextpage">next</button>
+          </div>
+        </section>
+
+        <details class="sources">
+          <summary>data sources</summary>
+          <ul class="sourcelinks">
+            <li><a href="https://aredl.net/">All Rated Extreme Demons List</a></li>
+            <li><a href="https://pointercrate.com/demonlist/">Pointercrate</a></li>
+            <li><a href="https://gdrateplus.com/">GDRate+</a></li>
+            <li><a href="https://demonlist.org/">Global Demonlist</a></li>
+            <li><a href="https://www.nerfeddemonlist.net/">Nerfed Demonlist</a></li>
+            <li><a href="https://gdladder.com/">GD Demon Ladder by Diversion</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></li>
+            <li><a href="https://ninecirclesdemonlist.com/">Nine Circles Demonlist</a></li>
+            <li><a href="https://demonlist.19gdps.com/">1.9 GDPS Demonlist</a></li>
+            <li><a href="https://pemonlist.com/">Pemonlist</a></li>
+            <li><a href="https://impossiblelevels.com/">Impossible Levels List</a></li>
+            <li><a href="https://levelthumbs.prevter.me/swagger">Level Thumbnails</a></li>
+          </ul>
+        </details>
+      </div>
+
+      <dialog class="gdpane carddialog">
+        <div class="dialogbody"></div>
+        <div class="dialogactions">
+          <button class="gdbutton favorite" type="button"></button>
+          <form method="dialog"><button class="gdbutton" type="submit">close</button></form>
+        </div>
+      </dialog>
+    </main>
+  </body>
+</html>
