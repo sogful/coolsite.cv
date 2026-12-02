@@ -1,5 +1,31 @@
 [
   {
+    "slug": "injury",
+    "name": "i n j u r y",
+    "creator": "NineDice",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "macro": true
+  },
+  {
+    "slug": "brutal",
+    "name": "BRUTAL",
+    "creator": "Tshack",
+    "files": [
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "macro": true
+  },
+  {
     "slug": "cobwebs",
     "name": "Cobwebs",
     "creator": "NineDice",
