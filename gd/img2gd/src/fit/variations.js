@@ -8,6 +8,7 @@ let scoringview;
 let variantbuilding = false;
 let variantindex = 0;
 let variantseed = 0;
+let contourbatch = 0;
 let variantpublish;
 
 function clearvariants() {
@@ -15,7 +16,7 @@ function clearvariants() {
   variants.length = 0;
   contenders.clear();
   scoringview = null;
-  variantindex = variantseed = 0;
+  variantindex = variantseed = contourbatch = 0;
   variantbuilding = false;
   variantcontrols.hidden = true;
 }
@@ -159,17 +160,19 @@ variantmore.addEventListener("click", async () => {
     contenders.clear();
     const budget = Math.max(0,limit - visibilitycost);
     const layers = [];
-    if ((!sourceisopaque() || detailfit()) && !variantseed) {
-      await fitlayeredcontours(budget, revision, objects => {
-        layers.push(objects);
-        return layers.length < 4;
-      });
-      if (layers.length && detailfit()) {
-        const distinct = await fitlayeredcontours(budget, revision, null, 60);
-        if (distinct) layers.push(distinct);
+    if (!sourceisopaque() || detailfit()) {
+      const palettes = contourbatch ? [38, 54, 72] : [32, 48, 60];
+      for (const separation of palettes) {
+        let count = 0;
+        await fitlayeredcontours(budget, revision, objects => {
+          layers.push(objects);
+          return ++count < 3;
+        }, separation, 1 + contourbatch * 0.09);
+        if (revision !== fitrevision) return;
+        if (!layers.length && separation === 32) break;
       }
+      contourbatch++;
       for (const [index,objects] of layers.entries()) {
-        keepcontender("raw contours " + index, objects);
         const detailed = await finishlayers(objects, budget, revision);
         if (revision !== fitrevision) return;
         if (!detailed?.length) continue;
@@ -178,8 +181,14 @@ variantmore.addEventListener("click", async () => {
         if (!await finishcrop(revision,limit)) return;
         keepcontender("layers " + index);
       }
+      for (const item of rankedcontenders()) {
+        if (variants.length >= targetcount) break;
+        usevariant(item);
+        storevariant();
+      }
+      usevariant(selected);
     }
-    const passes = Math.max(2,4 - layers.length);
+    const passes = Math.min(4,targetcount - variants.length);
     for (let trial = 0; trial < passes; trial++) {
       if (revision !== fitrevision) return;
       const seed = 97 + ++variantseed * 17;

@@ -207,7 +207,7 @@ function contourlayerobjects(layer, tolerance, scalex, scaley) {
   return vertices <= 64 && holes.length <= 3 ? transparentstrips(outlines, [...color, 255]) : null;
 }
 
-async function fitlayeredcontours(limit, revision, collect, separation = 32) {
+async function fitlayeredcontours(limit, revision, collect, separation = 32, simplification = 1) {
   const originalwidth = sourceimage.naturalWidth, originalheight = sourceimage.naturalHeight;
   if (!originalwidth || !originalheight) return null;
   const large = Math.max(originalwidth, originalheight) > 200 || originalwidth * originalheight > 30000;
@@ -256,7 +256,7 @@ async function fitlayeredcontours(limit, revision, collect, separation = 32) {
         if (revision !== fitrevision) return null;
         deadline = performance.now() + 16;
       }
-      const objects = layer.ellipse ? [layer.ellipse] : contourlayerobjects(layer, tolerance * sampling, target.width / canvas.width, target.height / canvas.height);
+      const objects = layer.ellipse ? [layer.ellipse] : contourlayerobjects(layer, tolerance * sampling * simplification, target.width / canvas.width, target.height / canvas.height);
       if (!objects) {complete = false; break;}
       result.push(...objects);
       if (result.length > limit) break;
