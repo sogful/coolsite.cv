@@ -42,7 +42,7 @@ function link(url, text) {
 function card(level) {
   const article = document.createElement("article");
   article.className = "banner";
-  const base = "assets/images/" + (level.folder || level.slug) + "/" + (level.prefix || "");
+  const base = "files/" + (level.folder || level.slug) + "/" + (level.prefix || "");
   const video = document.createElement("video");
   video.className = "banner-preview";
   video.muted = true;
@@ -62,7 +62,7 @@ function card(level) {
     const row = document.createElement("div");
     row.className = small ? "downloads half" : "downloads";
     for (const fps of [24, 20, 15]) {
-      const key = String(fps) + (small ? "-small" : "");
+      const key = String(fps) + (small ? "small" : "");
       if (!level.files.includes(key)) continue;
       const button = link(base + key + ".gif", "");
       button.className = "gdbutton";
@@ -74,7 +74,7 @@ function card(level) {
   }
   const footer = document.createElement("footer");
   if (level.submitter) footer.append(link("https://x.com/" + level.submitter, "submitted by " + level.submitter));
-  if (level.macro) footer.append(link("assets/images/" + (level.folder || level.slug) + "/macro.gdr2", "macro used"));
+  if (level.macro) footer.append(link("files/" + (level.folder || level.slug) + "/macro.gdr2", "macro used"));
   if (footer.children.length) article.append(footer);
   observer.observe(video);
   return article;

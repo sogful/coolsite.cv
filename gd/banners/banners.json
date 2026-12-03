@@ -7,9 +7,9 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "macro": true,
     "id": 153273269,
@@ -21,9 +21,9 @@
     "creator": "Tshack",
     "files": [
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "macro": true,
     "id": 138356396,
@@ -37,9 +37,9 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "macro": true,
     "id": 82172844,
@@ -53,9 +53,9 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "macro": true,
     "id": 88203501,
@@ -65,8 +65,8 @@
     "slug": "shukketsu",
     "name": "Shukketsu",
     "files": [
-      "20-small",
-      "15-small"
+      "20small",
+      "15small"
     ],
     "creator": "MadisonYuko",
     "id": 75286957,
@@ -76,7 +76,7 @@
     "slug": "acu",
     "name": "Acu",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "neigefeu",
     "macro": true,
@@ -87,7 +87,7 @@
     "slug": "pur1ty",
     "name": "pur1ty",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "Crispinus",
     "submitter": "nyaan69",
@@ -99,20 +99,21 @@
     "slug": "no-jokes",
     "name": "no jokes",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "theParadoxTeam",
     "submitter": "j5030just",
     "macro": true,
     "id": 84507862,
-    "downloads": 364076
+    "downloads": 364076,
+    "folder": "nojokes"
   },
   {
     "slug": "death",
     "name": "Death (drop)",
     "files": [
-      "20-small",
-      "15-small"
+      "20small",
+      "15small"
     ],
     "creator": "AleeXhey",
     "submitter": "j5030just",
@@ -124,12 +125,12 @@
     "name": "Firework",
     "cut": "14.44–25%",
     "files": [
-      "20-small",
-      "15-small"
+      "20small",
+      "15small"
     ],
     "creator": "Trick",
     "folder": "firework",
-    "prefix": "short-",
+    "prefix": "short",
     "submitter": "4cocoya",
     "id": 75206202,
     "downloads": 5892216
@@ -139,12 +140,12 @@
     "name": "Firework",
     "cut": "14.44–36.1%",
     "files": [
-      "20-small",
-      "15-small"
+      "20small",
+      "15small"
     ],
     "creator": "Trick",
     "folder": "firework",
-    "prefix": "long-",
+    "prefix": "long",
     "submitter": "4cocoya",
     "id": 75206202,
     "downloads": 5892216
@@ -153,7 +154,7 @@
     "slug": "slaughterhouse",
     "name": "Slaughterhouse",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "IcEDCave",
     "submitter": "AH3NOBARBUS0_o",
@@ -164,7 +165,7 @@
     "slug": "kowareta",
     "name": "Kowareta",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "gablor",
     "id": 46763581,
@@ -174,24 +175,26 @@
     "slug": "sakupen-hell",
     "name": "Sakupen Hell",
     "files": [
-      "15-small"
+      "15small"
     ],
     "creator": "TrusTa",
     "macro": true,
     "id": 23262780,
-    "downloads": 33101301
+    "downloads": 33101301,
+    "folder": "sakupenhell"
   },
   {
     "slug": "tower-descent",
     "name": "tower descent",
     "files": [
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "creator": "pocke",
     "id": 92742742,
-    "downloads": 1013855
+    "downloads": 1013855,
+    "folder": "towerdescent"
   },
   {
     "slug": "yoy-did",
@@ -200,15 +203,16 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "submitter": "internetprsn1",
     "creator": "tjw7963",
     "macro": true,
     "id": 110133,
-    "downloads": 220258
+    "downloads": 220258,
+    "folder": "yoydid"
   },
   {
     "slug": "final-destination-1",
@@ -217,12 +221,12 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
-    "folder": "final-destination",
-    "prefix": "1-",
+    "folder": "finaldestination",
+    "prefix": "ending",
     "cut": "91.64–100%",
     "submitter": "azy61b",
     "creator": "IcEDCave",
@@ -237,12 +241,12 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
-    "folder": "final-destination",
-    "prefix": "2-",
+    "folder": "finaldestination",
+    "prefix": "middle",
     "cut": "27.27–50.55%",
     "submitter": "azy61b",
     "creator": "IcEDCave",
@@ -257,14 +261,15 @@
       "24",
       "20",
       "15",
-      "24-small",
-      "20-small",
-      "15-small"
+      "24small",
+      "20small",
+      "15small"
     ],
     "submitter": "diamond_dance_",
     "creator": "TotalDismount",
     "macro": true,
     "id": 114717858,
-    "downloads": 6527
+    "downloads": 6527,
+    "folder": "s33kh3lp"
   }
 ]
