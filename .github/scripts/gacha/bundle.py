@@ -267,7 +267,9 @@ def collectimages(cards, output, previous, cache, limit, skipfetch, workers, per
     statepath = cache / "thumbnails.json"
     state = readjson(statepath, {})
     paths = {card["key"]: cache / "images" / f"{digest(card['key'].encode('utf-8'))[:28]}.webp" for card in cards}
-    restore = {key for key, path in paths.items() if not path.is_file() and state.get(key, {}).get("active", True)}
+    restore = set()
+    if previous.get("thumbs"):
+        restore = {key for key, path in paths.items() if not path.is_file() and state.get(key, {}).get("active", True)}
     if restore:
         for key, data in previousimages(output, previous):
             if key not in restore:
@@ -299,11 +301,18 @@ def collectimages(cards, output, previous, cache, limit, skipfetch, workers, per
                     print(f"checked {index}/{len(pending)} thumbnail sources ({rate.report()})", flush=True)
                     write(statepath, jsonbytes(state))
     write(statepath, jsonbytes(state))
-    return {
-        key: (path.read_bytes(), tuple(state[key].get("profile", profiles[0])))
-        for key, path in paths.items()
-        if state.get(key, {}).get("active") and path.is_file()
-    }
+    saved = [(key, path) for key, path in paths.items() if state.get(key, {}).get("active")]
+    print(f"reading {len(saved)} cached thumbnails", flush=True)
+
+    def readimage(entry):
+        key, path = entry
+        try:
+            return key, (path.read_bytes(), tuple(state[key].get("profile", profiles[0])))
+        except FileNotFoundError:
+            return key, None
+
+    with ThreadPoolExecutor(max_workers=min(workers * 2, 32)) as pool:
+        return {key: image for key, image in pool.map(readimage, saved) if image is not None}
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -380,6 +389,7 @@ def bundle(catalog, output, cache, limit, skipfetch, workers, persecond, prune, 
     oldprofile = tuple(previous.get("thumbprofile", profiles[0]))
     start = profiles.index(oldprofile) if oldprofile in profiles else 0
     for profile in profiles[start:]:
+        print(f"packing thumbnails at {profile[0]}px", flush=True)
         thumbs = thumbchunks(images, profile)
         thumbbytes = sum(entry["bytes"] for entry, value in thumbs)
         if thumbbytes < thumbnailbudget:
