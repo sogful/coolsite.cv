@@ -50,7 +50,7 @@ function painttangent(luma, width, height, x, y, radius) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function paintsurface(width, height, background, levels) {
+function paintsurface(width, height, background, levels, seedpixels, cover) {
   const pixels = width * height;
   const frame = new Float32Array(pixels * 3);
   const below = new Float32Array(frame.length);
@@ -58,7 +58,11 @@ function paintsurface(width, height, background, levels) {
   const rimcost = new Float32Array(pixels);
   const cumulative = new Float64Array(pixels);
   const gaussian = Float32Array.from({length: 1025}, (_, i) => 0.98 * Math.exp(-4.6 * i / 1024));
-  for (let i = 0; i < pixels; i++) frame.set(background, 3 * i);
+  for (let i = 0; i < pixels; i++) {
+    if (seedpixels) {
+      for (let c = 0; c < 3; c++) frame[i * 3 + c] = seedpixels[i * 4 + c];
+    } else frame.set(background, 3 * i);
+  }
   let reference;
 
   function nextlayer() {
@@ -88,7 +92,7 @@ function paintsurface(width, height, background, levels) {
       const p = 3 * i;
       const error = (source[p] - frame[p]) ** 2 + (source[p + 1] - frame[p + 1]) ** 2
         + (source[p + 2] - frame[p + 2]) ** 2;
-      total += 1 + Math.min(error, 1900);
+      if (!cover || cover[i]) total += 1 + Math.min(error, seedpixels ? 7500 : 1900);
       cumulative[i] = total;
     }
   }
@@ -107,21 +111,27 @@ function paintsurface(width, height, background, levels) {
   function stroke(shape, apply) {
     const {x, y, rx, ry, angle, soft, alpha} = shape;
     const cos = Math.cos(angle), sin = Math.sin(angle);
-    const extentx = Math.hypot(rx * cos, ry * sin), extenty = Math.hypot(rx * sin, ry * cos);
+    const extentx = shape.rect ? Math.abs(rx * cos) + Math.abs(ry * sin) : Math.hypot(rx * cos, ry * sin);
+    const extenty = shape.rect ? Math.abs(rx * sin) + Math.abs(ry * cos) : Math.hypot(rx * sin, ry * cos);
+    if (!apply && (cover || (seedpixels && croptoggle.checked)) &&
+        (x - extentx < 0 || y - extenty < 0 || x + extentx > width || y + extenty > height)) return;
     const left = Math.max(0, Math.floor(x - extentx)), right = Math.min(width - 1, Math.ceil(x + extentx));
     const top = Math.max(0, Math.floor(y - extenty)), bottom = Math.min(height - 1, Math.ceil(y + extenty));
     const xx = (cos / rx) ** 2 + (sin / ry) ** 2, yy = (sin / rx) ** 2 + (cos / ry) ** 2;
     const xy = 2 * cos * sin * (1 / rx ** 2 - 1 / ry ** 2);
-    const step = rx * ry > 250 && !apply ? 2 : 1;
+    const step = rx * ry > 250 && !apply && !cover ? 2 : 1;
     const inner = Math.min(rx, ry);
     const backdrop = soft ? below : frame;
     let norm = 0, red = 0, green = 0, blue = 0, constant = 0;
     for (let row = top; row <= bottom; row += step) {
       const dy = row + 0.5 - y;
       for (let column = left; column <= right; column += step) {
-        const dx = column + 0.5 - x, radius = xx * dx * dx + xy * dx * dy + yy * dy * dy;
+        const dx = column + 0.5 - x;
+        const radius = shape.rect ? Math.max(Math.abs(dx * cos + dy * sin) / rx, Math.abs(dy * cos - dx * sin) / ry) ** 2
+          : xx * dx * dx + xy * dx * dy + yy * dy * dy;
         if (radius >= 1) continue;
         const i = row * width + column, p = i * 3;
+        if (cover && !cover[i]) return;
         const mask = soft ? gaussian[Math.max(0, Math.floor(1024 * radius))] : Math.min(1, (1 - radius) * inner);
         const local = mask * alpha;
         const weight = soft ? local * transmission[i] : local;
@@ -160,7 +170,7 @@ function paintsurface(width, height, background, levels) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function photopaint(rgba, width, height, count, current, preview, wide = false, offset = 0) {
+async function photopaint(rgba, width, height, count, current, preview, wide = false, offset = 0, initial = null) {
   const base = library.find(asset => asset.id === 211);
   const ellipse = library.find(asset => asset.id === 497);
   const softbrush = library.find(asset => asset.id === 3958);
@@ -182,11 +192,12 @@ async function photopaint(rgba, width, height, count, current, preview, wide = f
     }
   }
   const background = mean.map(channel => quantize(channel / pixels, levels));
-  const output = [{asset: base, role: "underlay", x: width / 2, y: height / 2, width, height, angle: 0,
+  const output = initial ? [] : [{asset: base, role: "underlay", x: width / 2, y: height / 2, width, height, angle: 0,
     red: background[0], green: background[1], blue: background[2]}];
   if (!current()) return null;
   if (rgb.every((value, index) => value === background[index % 3])) return output;
-  const surface = paintsurface(width, height, background, levels);
+  const rectangle = library.find(asset => asset.id === 495);
+  const surface = paintsurface(width, height, background, levels, initial?.pixels, initial?.cover);
   const luma = new Float32Array(pixels);
   const scale = Math.min(width, height) / 108;
   const brushscale = wide ? 8 : 3;
@@ -197,8 +208,8 @@ async function photopaint(rgba, width, height, count, current, preview, wide = f
     return seed / 4294967296;
   }
   const starts = [0, 0.05, 0.17, 0.43, 0.77];
-  const radii = [38, 19, 12, 8, 5];
-  const blurs = [10, 5, 2, 1, 0];
+  const radii = initial ? [18, 10, 6, 3.3, 1.8] : [38, 19, 12, 8, 5];
+  const blurs = initial ? [2, 1, 0, 0, 0] : [10, 5, 2, 1, 0];
   const layers = [5, 5, 7, 9, 11];
   const capacity = count - output.length - 2;
   let stage = -1, reference, softend = 1, deadline = performance.now() + 12;
@@ -240,9 +251,10 @@ async function photopaint(rgba, width, height, count, current, preview, wide = f
       const angle = random() < 0.73
         ? painttangent(luma, width, height, x, y, Math.max(1, rx / 4)) + (random() - 0.5) * 0.65
         : random() * Math.PI;
-      const soft = i > capacity * (wide ? 0.02 : 0.13) && random() < 0.4;
+      const soft = i > capacity * (wide ? 0.02 : 0.13) && random() < (initial ? 0.21 : 0.4);
+      const rect = !!(initial && !soft && rectangle && random() < 0.45);
       const strength = Math.floor(random() * alpha.length);
-      test({x, y, rx, ry, angle, soft, strength, alpha: alpha[strength]});
+      test({x, y, rx, ry, angle, soft, rect, strength, alpha: alpha[strength]});
     }
     if (!best) continue;
     for (let j = 0; j < adjustments; j++) {
@@ -259,11 +271,119 @@ async function photopaint(rgba, width, height, count, current, preview, wide = f
       test(trial);
     }
     surface.stroke(best, true);
-    const object = {asset: best.soft ? softbrush : ellipse, macro: !best.soft || wide, zlayer: layers[stage],
+    const object = {asset: best.soft ? softbrush : best.rect ? rectangle : ellipse, macro: !best.soft || wide, zlayer: initial ? 11 : layers[stage],
       x: best.x, y: best.y, width: 2 * best.rx, height: 2 * best.ry, angle: best.angle * 180 / Math.PI,
       red: best.red, green: best.green, blue: best.blue, opacity: opacity[best.strength] / 255};
     if (best.soft) output.splice(softend++, 0, object);
     else output.push(object);
   }
   return current() ? output : null;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+async function photographstamps(rgba, width, height, count, current, preview, render) {
+  const square = library.find(asset => asset.id === 495), disk = library.find(asset => asset.id === 497);
+  if (!square || !disk) return [];
+  const pitch = width + 1, length = pitch * height;
+  const channels = Array.from({length: 4}, () => new Float64Array(length));
+  const energy = new Float64Array(length);
+  const levels = Number(colourslider.value);
+  for (let y = 0; y < height; y++) {
+    const row = y * pitch;
+    for (let x = 0; x < width; x++) {
+      const at = 4 * (width * y + x), slot = row + x + 1;
+      const r = rgba[at], g = rgba[at + 1], b = rgba[at + 2];
+      channels[0][slot] = channels[0][slot - 1] + r;
+      channels[1][slot] = channels[1][slot - 1] + g;
+      channels[2][slot] = channels[2][slot - 1] + b;
+      channels[3][slot] = channels[3][slot - 1] + r * r + g * g + b * b;
+    }
+  }
+  const candidates = [];
+  let seed = 12931;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const sample = (array, runs) => {
+    let sum = 0;
+    for (let i = 0; i < runs.length; i += 2) sum += array[runs[i + 1]] - array[runs[i]];
+    return sum;
+  };
+  function shape(x, y, rx, ry, angle, ellipse) {
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const bx = ellipse ? Math.hypot(rx * cos, ry * sin) : Math.abs(rx * cos) + Math.abs(ry * sin);
+    const by = ellipse ? Math.hypot(rx * sin, ry * cos) : Math.abs(rx * sin) + Math.abs(ry * cos);
+    if (x - bx < 0 || x + bx > width || y - by < 0 || y + by > height) return;
+    const runs = [];
+    const xx = (cos / rx) ** 2 + (sin / ry) ** 2, yy = (sin / rx) ** 2 + (cos / ry) ** 2;
+    const xy = cos * sin * (1 / rx ** 2 - 1 / ry ** 2);
+    let area = 0;
+    for (let row = Math.ceil(y - by - 0.5); row < y + by - 0.5; row++) {
+      const dy = row + 0.5 - y;
+      let left, right;
+      if (ellipse) {
+        const center = -xy * dy / xx, spread = Math.sqrt(Math.max(0, (1 - yy * dy * dy) / xx + center * center));
+        left = center - spread;
+        right = center + spread;
+      } else {
+        const along = Math.abs(cos) < 1e-7 ? Infinity : rx / Math.abs(cos);
+        const across = Math.abs(sin) < 1e-7 ? Infinity : ry / Math.abs(sin);
+        const a = Number.isFinite(along) ? -dy * sin / cos : 0;
+        const b = Number.isFinite(across) ? dy * cos / sin : 0;
+        left = Math.max(a - along, b - across);
+        right = Math.min(a + along, b + across);
+      }
+      const start = Math.ceil(x + left - 0.5), end = Math.ceil(x + right - 0.5);
+      if (end <= start) continue;
+      runs.push(row * pitch + start, row * pitch + end);
+      area += end - start;
+    }
+    if (area < 2) return;
+    const sums = channels.map(channel => sample(channel, runs));
+    const color = sums.slice(0, 3).map(sum => quantize(sum / area, levels));
+    const cost = color.reduce((value, c, i) => value + area * c * c - 2 * sums[i] * c, sums[3]);
+    candidates.push({x, y, rx, ry, angle, ellipse, bx, by, cost, runs, color, gain: 0});
+  }
+  const scale = Math.max(width, height) / 225;
+  let deadline = performance.now() + 18;
+  for (let i = 0; i < 64000; i++) {
+    const rx = scale * 1.05 * Math.exp(random() * 3.48);
+    const ry = Math.max(0.64, rx * (0.07 + 0.93 * random() ** 2));
+    const angle = random() < 0.46 ? (random() < 0.5 ? 0 : Math.PI / 2) : random() * Math.PI;
+    shape(random() * width, random() * height, rx, ry, angle, random() < 0.44);
+    if (i % 800 === 0 && performance.now() > deadline) {
+      await yieldfittask();
+      if (!current()) return [];
+      deadline = performance.now() + 18;
+    }
+  }
+  const output = [];
+  while (output.length < count && current()) {
+    const screen = render(output);
+    for (let y = 0; y < height; y++) {
+      const row = y * pitch;
+      for (let x = 0; x < width; x++) {
+        const at = (width * y + x) * 4;
+        const r = rgba[at] - screen[at], g = rgba[at + 1] - screen[at + 1], b = rgba[at + 2] - screen[at + 2];
+        energy[row + x + 1] = energy[row + x] + r * r + g * g + b * b;
+      }
+    }
+    for (const option of candidates) option.gain = sample(energy, option.runs) - option.cost;
+    candidates.sort((a, b) => b.gain - a.gain);
+    const used = [];
+    for (const c of candidates) {
+      if (c.gain < 20 || output.length >= count || used.length >= 12) break;
+      if (used.some(a => Math.abs(a.x - c.x) < a.bx + c.bx + 0.5 && Math.abs(a.y - c.y) < a.by + c.by + 0.5)) continue;
+      used.push(c);
+      const [red, green, blue] = c.color;
+      output.push({asset: c.ellipse ? disk : square, macro: true, zlayer: 11, red, green, blue, x: c.x, y: c.y,
+        width: c.rx * 2, height: c.ry * 2, angle: c.angle * 180 / Math.PI});
+    }
+    if (!used.length) break;
+    preview(output);
+    await yieldfittask();
+  }
+  return output;
 }

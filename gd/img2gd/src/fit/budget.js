@@ -78,7 +78,7 @@ async function spendfitbudget(limit, revision) {
   if (underbudget.checked || !plan.length) return true;
   const budget = limit - visibilitycost * Number(visibilityrequired(plan));
   const room = budget - plan.length - opacitycost(plan);
-  if (room <= 0) return true;
+  if (room <= 0) return paintphotodetails(limit, revision);
   const {naturalWidth: width, naturalHeight: height} = sourceimage;
   const scale = Math.min(1, 1024 / Math.max(width, height), Math.sqrt(160000 / (width * height)));
   const sample = factor => transparentsource({width: Math.max(1, Math.round(width * scale * factor)),
@@ -129,5 +129,5 @@ async function spendfitbudget(limit, revision) {
       rememberfit(plan);
     }
   }
-  return true;
+  return paintphotodetails(limit, revision);
 }
