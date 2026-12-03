@@ -17,13 +17,11 @@
   </head>
   <body class="gdtheme gachapage">
     <main class="gachamain">
-      <div class="gachacenter">
-        <header class="pagehead">
-          <h1><oxygene>GD Gacha</oxygene></h1>
-        </header>
+      <div class="gachacenter isloading">
+        <header class="pagehead"><h1><oxygene>GD Gacha</oxygene></h1></header>
 
-        <section class="gdpane loader">
-          <div class="gachaprogress gdslider" role="progressbar" title="offline download progress" aria-valuemin="0" aria-valuemax="100" hidden>
+        <section class="loader">
+          <div class="gachaprogress gdslider working" role="progressbar" title="offline download progress" aria-valuemin="0" aria-valuemax="100">
             <span class="loadedsize" aria-hidden="true"></span>
             <span class="totalsize" aria-hidden="true"></span>
           </div>
@@ -37,18 +35,23 @@
             <button class="gdbutton viewpacks" type="button" aria-pressed="true"><gold>packs</gold></button>
             <button class="gdbutton viewcollection" type="button" aria-pressed="false"><gold>collection</gold></button>
           </nav>
-          <section class="gdpane workspace">
+          <section class="workspace">
             <div class="categorycontrols">
-              <button class="gdbutton arrowcontrol previouscategory" type="button">
-                <img class="arrow arrowup" src="assets/arrow.webp" alt=""><span>category up</span>
-              </button>
-              <label class="categoryfield">
-                <span class="accessible">card category</span>
-                <select class="gdinput categoryselect"></select>
-              </label>
-              <button class="gdbutton arrowcontrol nextcategory" type="button">
-                <img class="arrow arrowdown" src="assets/arrow.webp" alt=""><span>category down</span>
-              </button>
+              <div class="arrowpair axisup">
+                <button class="gdbutton spritebutton previouscategory" type="button"><img class="arrow arrowup" src="assets/arrow.webp" alt="previous category"></button>
+                <pusab aria-hidden="true">category up</pusab>
+              </div>
+              <div class="categoryfield">
+                <p class="categoryname" role="status"><gold>all levels</gold></p>
+                <div class="packpicker" hidden>
+                  <button class="gdinput categoryselect" type="button" aria-expanded="false"><span class="accessible">choose pack</span><span class="chosenpack"></span></button>
+                  <div class="gdpane categorymenu" hidden></div>
+                </div>
+              </div>
+              <div class="arrowpair axisdown">
+                <pusab aria-hidden="true">category down</pusab>
+                <button class="gdbutton spritebutton nextcategory" type="button"><img class="arrow arrowdown" src="assets/arrow.webp" alt="next category"></button>
+              </div>
             </div>
 
             <div class="collectioncontrols" hidden>
@@ -68,14 +71,16 @@
               </select></label>
             </div>
 
-            <div class="gdwell cardstage">
-              <button class="gdbutton arrowcontrol previouscard" type="button" disabled>
-                <img class="arrow arrowleft" src="assets/arrow.webp" alt=""><span>previous card</span>
-              </button>
+            <div class="cardstage">
+              <div class="arrowpair axisleft">
+                <button class="gdbutton spritebutton previouscard" type="button" disabled><img class="arrow arrowleft" src="assets/arrow.webp" alt="previous card"></button>
+                <pusab aria-hidden="true">previous card</pusab>
+              </div>
               <div class="carddisplay"></div>
-              <button class="gdbutton arrowcontrol nextcard" type="button" disabled>
-                <img class="arrow arrowright" src="assets/arrow.webp" alt=""><span>next card</span>
-              </button>
+              <div class="arrowpair axisright">
+                <pusab aria-hidden="true">next card</pusab>
+                <button class="gdbutton spritebutton nextcard" type="button" disabled><img class="arrow arrowright" src="assets/arrow.webp" alt="next card"></button>
+              </div>
             </div>
             <div class="packactions">
               <button class="gdbutton openpack" type="button"><gold>open pack</gold></button>
@@ -93,7 +98,8 @@
         <span class="offlinestate" role="status"></span>
       </footer>
 
-      <dialog class="gdpane gddialog carddialog" closedby="any" title="card details">
+      <dialog class="gdpane gddialog carddialog" closedby="any">
+        <h2><gold>card details</gold></h2>
         <div class="dialogbody"></div>
         <form class="dialogactions" method="dialog">
           <button class="gdbutton favorite" type="button" aria-pressed="false">
@@ -103,27 +109,27 @@
         </form>
       </dialog>
 
-      <dialog class="gdpane gddialog sourcesdialog" closedby="any" title="data sources">
+      <dialog class="gdpane gddialog sourcesdialog" closedby="any">
         <h2><gold>data sources</gold></h2>
         <ul class="sourcelinks">
-          <li><a href="https://aredl.net/">All Rated Extreme Demons List</a></li>
-          <li><a href="https://pointercrate.com/demonlist/">Pointercrate</a></li>
-          <li><a href="https://gdrateplus.com/">GDRate+</a></li>
-          <li><a href="https://demonlist.org/">Global Demonlist</a></li>
-          <li><a href="https://www.nerfeddemonlist.net/">Nerfed Demonlist</a></li>
-          <li><a href="https://gdladder.com/">GD Demon Ladder by Diversion</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></li>
-          <li><a href="https://ninecirclesdemonlist.com/">Nine Circles Demonlist</a></li>
-          <li><a href="https://demonlist.19gdps.com/">1.9 GDPS Demonlist</a></li>
-          <li><a href="https://pemonlist.com/">Pemonlist</a></li>
-          <li><a href="https://impossiblelevels.com/">Impossible Levels List</a></li>
-          <li><a href="https://levelthumbs.prevter.me/swagger">Level Thumbnails</a></li>
+          <li><a data-list="aredl" href="https://aredl.net/">All Rated Extreme Demons List</a></li>
+          <li><a data-list="pointercrate" href="https://pointercrate.com/demonlist/">Pointercrate</a></li>
+          <li><a data-list="gdrateplus" href="https://gdrateplus.com/">GDRate+</a></li>
+          <li><a data-list="global-demonlist" href="https://demonlist.org/">Global Demonlist</a></li>
+          <li><a data-list="nerfed-demons" href="https://www.nerfeddemonlist.net/">Nerfed Demonlist</a></li>
+          <li><a data-list="demon-ladder" href="https://gdladder.com/">GD Demon Ladder by Diversion</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></li>
+          <li><a data-list="nine-circles" href="https://ninecirclesdemonlist.com/">Nine Circles Demonlist</a></li>
+          <li><a data-list="19gdps" href="https://demonlist.19gdps.com/">1.9 GDPS Demonlist</a></li>
+          <li><a data-list="pemonlist" href="https://pemonlist.com/">Pemonlist</a></li>
+          <li><a data-list="impossible-levels" href="https://impossiblelevels.com/">Impossible Levels List</a></li>
+          <li><a data-list="level-thumbnails" href="https://levelthumbs.prevter.me/swagger">Level Thumbnails</a></li>
         </ul>
         <form class="dialogactions" method="dialog">
           <button class="gdbutton" autofocus><gold>close</gold></button>
         </form>
       </dialog>
 
-      <dialog class="gdpane gddialog refreshdialog" closedby="any" title="refresh data">
+      <dialog class="gdpane gddialog refreshdialog" closedby="any">
         <h2><gold>refresh data</gold></h2>
         <p>Levels refresh twice a week when online which should be enough to catch up on level updates, are you sure you want to reroll?</p>
         <form class="dialogactions" method="dialog">
