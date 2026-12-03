@@ -160,7 +160,7 @@ function paintsurface(width, height, background, levels) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function photopaint(rgba, width, height, count, current, preview, wide = false) {
+async function photopaint(rgba, width, height, count, current, preview, wide = false, offset = 0) {
   const base = library.find(asset => asset.id === 211);
   const ellipse = library.find(asset => asset.id === 497);
   const softbrush = library.find(asset => asset.id === 3958);
@@ -191,7 +191,7 @@ async function photopaint(rgba, width, height, count, current, preview, wide = f
   const scale = Math.min(width, height) / 108;
   const brushscale = wide ? 8 : 3;
   const softlimit = width * Math.min(softbrush.naturalwidth, softbrush.naturalheight) * brushscale / 1440;
-  let seed = 34783;
+  let seed = 34783 + offset;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;

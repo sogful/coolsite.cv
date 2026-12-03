@@ -103,26 +103,7 @@ async function runfitsearch(limit, trials, revision) {
     }
     if (revision !== fitrevision) return false;
     restorefit(best);
-    if (detailed && plan.length) {
-      statuscopy.textContent = "Refining colors...";
-      await refinelayercolors(revision);
-      if (revision !== fitrevision) return false;
-      rememberfit(plan);
-      keepcontender("colors");
-      if (revision === fitrevision && imageopaque && plan.length >= 128) {
-        statuscopy.textContent = "Refining contours...";
-        if (await refinephotocontours(revision, 0.4) && revision === fitrevision) {
-          rememberfit(plan);
-          await refinephotocontours(revision, 0.18);
-        }
-        if (revision !== fitrevision) return false;
-        rememberfit(plan);
-      }
-      if (revision === fitrevision && imageopaque && plan.length >= 80) {
-        statuscopy.textContent = "Smoothing...";
-        await refinesmoothareas(revision);
-      }
-    }
+    if (!await polishtextures(revision)) return false;
     comparephotobase(broad, revision);
     return revision === fitrevision;
   } finally {
@@ -134,6 +115,29 @@ async function runfitsearch(limit, trials, revision) {
       batchfitter?.clear();
     }
   }
+}
+
+async function polishtextures(revision) {
+  if (!detailfit() || !plan.length) return revision === fitrevision;
+  statuscopy.textContent = "Refining colors...";
+  await refinelayercolors(revision);
+  if (revision !== fitrevision) return false;
+  rememberfit(plan);
+  keepcontender("colors");
+  if (imageopaque && plan.length >= 128) {
+    statuscopy.textContent = "Refining contours...";
+    if (await refinephotocontours(revision, 0.4) && revision === fitrevision) {
+      rememberfit(plan);
+      await refinephotocontours(revision, 0.18);
+    }
+    if (revision !== fitrevision) return false;
+    rememberfit(plan);
+  }
+  if (imageopaque && plan.length >= 80) {
+    statuscopy.textContent = "Smoothing...";
+    await refinesmoothareas(revision);
+  }
+  return revision === fitrevision;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/

@@ -49,7 +49,7 @@ function scorevariant(objects) {
 }
 
 function keepcontender(family, objects = plan) {
-  if (!objects.length || !detailfit() || legacyactive || pixelartactive) return;
+  if (!objects?.length || (!detailfit() && !variantbuilding) || legacyactive || pixelartactive) return;
   if (objects.length + opacitycost(objects) + Number(visibilityrequired(objects)) * visibilitycost > objectlimit()) return;
   if (croptoggle.checked && !croptoggle.disabled && objects.some(object => !cropvalid(object))) return;
   const score = scorevariant(objects);
@@ -90,6 +90,7 @@ function openvariants() {
     storevariant();
   }
   usevariant(original);
+  contenders.clear();
   variantcontrols.hidden = false;
   showvariants();
 }
@@ -153,23 +154,50 @@ variantmore.addEventListener("click", async () => {
   showvariants();
   statuscopy.textContent = "fitting variations...";
   try {
-    const contours = !sourceisopaque() && !(croptoggle.checked && !croptoggle.disabled);
-    if (contours) {
-      await fitlayeredcontours(Math.max(0,limit - visibilitycost), revision, objects => {
-        plan = objects;
-        underlaycount = 0;
-        storevariant();
-        return variants.length < targetcount;
+    contenders.clear();
+    const budget = Math.max(0,limit - visibilitycost);
+    const layers = [];
+    if (!sourceisopaque() && !variantseed) {
+      await fitlayeredcontours(budget, revision, objects => {
+        layers.push(objects);
+        return layers.length < 4;
       });
+      for (const [index,objects] of layers.entries()) {
+        const detailed = await finishlayers(objects, budget, revision);
+        if (revision !== fitrevision) return;
+        if (!detailed?.length) continue;
+        plan = detailed;
+        underlaycount = 0;
+        if (!await finishcrop(revision,limit)) return;
+        keepcontender("layers " + index);
+      }
     }
-    for (let trial = 0; trial < 4 && variants.length < targetcount && revision === fitrevision; trial++) {
+    const passes = Math.max(2,4 - layers.length);
+    for (let trial = 0; trial < passes; trial++) {
+      if (revision !== fitrevision) return;
+      const seed = 97 + ++variantseed * 17;
       regionfitactive = false;
+      batchfitteractive = detailfit() && trial % 2 === 1;
+      fitpixels = batchfitteractive ? 5200 : 0;
+      fitretries = detailfit() ? 4 : 0;
+      fitpoolname = trial % 4 === 3 && texturepools.white.length ? "white" : "full";
+      if (batchfitteractive && !batchfitter) batchfitter = createbatchfitter();
       preparetarget();
-      if (!await fitadaptive(limit, Math.min(32,fittrials()), revision, 97 + ++variantseed * 17)) break;
-      if (!await finishcrop(revision,limit)) break;
-      storevariant();
+      const broad = trial === 0 && detailfit() ? await photobase(limit, revision, seed) : null;
+      if (revision !== fitrevision || !await fitadaptive(limit, fittrials(), revision, seed)) return;
+      keepcontender("textures " + seed);
+      if (!await polishtextures(revision)) return;
+      comparephotobase(broad, revision);
+      if (!await finishcrop(revision,limit) || !await spendfitbudget(limit,revision)) return;
+      keepcontender("finished " + seed);
     }
     if (revision !== fitrevision) return;
+    fitinkbands(limit);
+    for (const item of rankedcontenders()) {
+      if (variants.length >= targetcount) break;
+      usevariant(item);
+      storevariant();
+    }
     usevariant(selected);
     await updatepreview();
     if (revision === fitrevision) statuscopy.textContent = variants.length > starting ? "" : "no additional variations found";
@@ -180,6 +208,11 @@ variantmore.addEventListener("click", async () => {
     console.error(error);
   } finally {
     if (revision === fitrevision) {
+      batchfitteractive = false;
+      fitpixels = fitretries = 0;
+      fitcoverage = 1;
+      batchfitter?.clear();
+      contenders.clear();
       variantbuilding = fitpublishing = false;
       lockfitcontrols(false);
       updatefields();

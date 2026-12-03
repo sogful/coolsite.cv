@@ -262,3 +262,11 @@ async function fitlayeredcontours(limit, revision, collect) {
   }
   return null;
 }
+
+async function finishlayers(objects, budget, revision) {
+  if (!objects || budget + visibilitycost < 350 || objects.length >= budget) return objects;
+  const analysis = transparentsource();
+  const detailed = await fitglowunderlay(objects, analysis, budget, revision);
+  if (!detailed || revision !== fitrevision) return null;
+  return filltransparentdetails(detailed, analysis, budget, revision, true);
+}

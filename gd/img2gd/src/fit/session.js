@@ -194,13 +194,8 @@ async function startfit() {
       const layerbudget = limit - visibilitycost;
       let layers = !sourceisopaque() && await fitlayeredcontours(layerbudget, revision);
       if (revision !== fitrevision) return;
-      if (layers && limit >= 350 && layers.length < layerbudget) {
-        const analysis = transparentsource();
-        layers = await fitglowunderlay(layers, analysis, layerbudget, revision);
-        if (!layers || revision !== fitrevision) return;
-        layers = await filltransparentdetails(layers, analysis, layerbudget, revision, true);
-        if (revision !== fitrevision) return;
-      }
+      layers = await finishlayers(layers, layerbudget, revision);
+      if (revision !== fitrevision) return;
       if (layers && layers.length + opacitycost(layers) + (visibilityrequired(layers) ? visibilitycost : 0) <= limit
         && prefercontourplan(layers, plan)) {
         plan = layers;
@@ -208,6 +203,7 @@ async function startfit() {
         rememberfit(plan);
       }
       keepcontender("finished");
+      fitinkbands(limit);
       if (sourceisopaque() && contenders.size) usevariant(rankedcontenders()[0]);
       if (!await finishcrop(revision, limit)) return;
       if (!await spendfitbudget(limit, revision)) return;

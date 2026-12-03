@@ -7,7 +7,7 @@ function photoproject(shapes, width, height) {
   });
 }
 
-async function photobase(limit, revision) {
+async function photobase(limit, revision, seed = 0) {
   if (limit < 50 || limit > 500 || fitselect.value !== "auto" || !imageopaque) return null;
   if (!await opacitycheck || revision !== fitrevision) return null;
   const scale = Math.min(144, Math.max(96, Math.sqrt(limit) * 6.5)) / Math.max(target.width, target.height);
@@ -24,9 +24,9 @@ async function photobase(limit, revision) {
   const current = () => revision === fitrevision;
   const preview = objects => showfitprogress(revision, () => photoproject(objects, width, height));
   const count = limit - visibilitycost;
-  const paint = await photopaint(source, width, height, count, current, preview);
+  const paint = await photopaint(source, width, height, count, current, preview, false, seed);
   if (!paint || !current()) return null;
-  const wide = maximumfit() ? await photopaint(source, width, height, count, current, preview, true) : null;
+  const wide = maximumfit() ? await photopaint(source, width, height, count, current, preview, true, seed) : null;
   return current() ? {width, height, paint, wide, limit} : null;
 }
 

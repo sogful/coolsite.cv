@@ -77,27 +77,27 @@ function vectorregions() {
   return {palette, coverage: covered / length, ...labelregions(nearest, 25)};
 }
 
-function labelregions(nearest, minimum) {
+function labelregions(nearest, minimum, width = target.width, height = target.height) {
   const length = nearest.length;
   const labels = new Int32Array(length).fill(-1);
   const queue = new Int32Array(length);
   const regions = [];
   for (let index = 0; index < length; index += 1) {
     if (labels[index] !== -1) continue;
-    const region = {id: regions.length, seed: index, color: nearest[index], count: 0, left: target.width, right: 0, top: target.height, bottom: 0};
+    const region = {id: regions.length, seed: index, color: nearest[index], count: 0, left: width, right: 0, top: height, bottom: 0};
     labels[index] = region.id;
     let count = 1;
     queue[0] = index;
     for (let position = 0; position < count; position += 1) {
       const current = queue[position];
-      const x = current % target.width;
-      const y = Math.floor(current / target.width);
+      const x = current % width;
+      const y = Math.floor(current / width);
       region.left = Math.min(region.left, x);
       region.right = Math.max(region.right, x + 1);
       region.top = Math.min(region.top, y);
       region.bottom = Math.max(region.bottom, y + 1);
-      for (const next of [x ? current - 1 : -1, x + 1 < target.width ? current + 1 : -1,
-      y ? current - target.width : -1, y + 1 < target.height ? current + target.width : -1]) {
+      for (const next of [x ? current - 1 : -1, x + 1 < width ? current + 1 : -1,
+      y ? current - width : -1, y + 1 < height ? current + width : -1]) {
         if (next < 0 || labels[next] !== -1 || nearest[next] !== region.color) continue;
         labels[next] = region.id;
         queue[count++] = next;
