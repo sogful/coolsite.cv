@@ -186,8 +186,17 @@
   },
   {
     "slug": "s33k-h3lp",
-    "name": "s33k h3lp",
-    "files": [],
-    "submitter": "diamond_dance_"
+    "name": "S33K H3LP",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "submitter": "diamond_dance_",
+    "creator": "TotalDismount",
+    "macro": true
   }
 ]
