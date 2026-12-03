@@ -17,7 +17,7 @@ for (const card of cards) {
   const creator = card.querySelector(".creator");
   if (creator) creator.href = "https://gdbrowser.com/" + (account ? "u/" + account : "search/" + player + "?user");
   const macro = card.querySelector(".macrolink");
-  if (macro) macro.href = directory + "macro.gdr2";
+  if (macro) macro.href = directory + "macro." + (macro.dataset.format || "gdr2");
 
   for (const button of card.querySelectorAll(".downloads .gdbutton")) {
     const [rate,size] = button.querySelectorAll("gold");
