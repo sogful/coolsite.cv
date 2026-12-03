@@ -186,12 +186,21 @@
   },
   {
     "slug": "final-destination-2",
-    "name": "final destination",
-    "files": [],
+    "name": "Final Destination",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
     "folder": "final-destination",
     "prefix": "2-",
     "cut": "27.27–50.55%",
-    "submitter": "azy61b"
+    "submitter": "azy61b",
+    "creator": "IcEDCave",
+    "macro": true
   },
   {
     "slug": "s33k-h3lp",
