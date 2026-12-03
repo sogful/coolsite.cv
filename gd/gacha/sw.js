@@ -1,15 +1,21 @@
-const shell = "gd-gacha-shell-10"
+const shell = "gd-gacha-shell-13"
 const root = new URL("./", self.location.href)
 const files = [
-  "index.html", "style.css", "app.js", "offline.js", "collection.js",
+  "index.html", "style.css", "panel.svg", "logo.svg", "app.js", "offline.js", "collection.js",
   "../src/global.css", "../src/lettering.css", "../src/lettering.js",
-  "../src/theme.css", "../src/controls.css",
+  "../src/theme.css", "../src/controls.css", "../src/buttonmotion.js",
   "../assets/fonts/oxygene.woff2", "../assets/fonts/oxygenelegacy.woff2",
   "../assets/fonts/aller.woff2", "../assets/fonts/allerbold.woff2",
   "../assets/fonts/alleritalic.woff2", "../assets/fonts/pusab.woff2",
   "../assets/svgs/textfilters.svg", "../assets/svgs/panel.svg",
-  "../assets/svgs/button.svg", "../assets/svgs/circle.svg", "../assets/svgs/arrow.svg",
-  "../assets/images/favicons/gd.png", "../assets/cursors/gd.cur", "../assets/cursors/gd2.cur"
+  "../assets/svgs/button.svg", "../assets/svgs/groove.svg", "../assets/svgs/fill.svg",
+  "../assets/images/favicons/gd.png", "../assets/cursors/gd.cur", "../assets/cursors/gd2.cur",
+  ...[
+    "arrow", "star", "star-off", "pack", "demon",
+    "demon-easy", "demon-medium", "demon-hard", "demon-insane", "demon-extreme",
+    "auto", "easy", "normal", "hard", "harder", "insane", "unrated",
+    "featured", "epic", "legendary", "mythic", "platformer"
+  ].map(name => "assets/" + name + ".webp")
 ].map(file => new URL(file, root).href)
 const shellfiles = new Set(files)
 const page = files[0]

@@ -16,7 +16,8 @@ function asseturl(path) {
 
 function check(manifest) {
   if (manifest?.version !== 1 || !Array.isArray(manifest.cards) || !manifest.cards.length ||
-    !Array.isArray(manifest.thumbs) || !Array.isArray(manifest.packs)) {
+    !Array.isArray(manifest.thumbs) || !Array.isArray(manifest.packs) ||
+    (manifest.thumbbits != null && ![4, 5, 8].includes(manifest.thumbbits))) {
     throw new Error("the catalog manifest is invalid")
   }
   const files = [...manifest.cards, ...manifest.thumbs]
@@ -40,13 +41,30 @@ async function timedfetch(url, timeout) {
   return fetch(url, {cache: "no-store", signal: AbortSignal.timeout(timeout)})
 }
 
-async function filebody(response, item) {
+async function filebody(response, item, transferred) {
   if (!response?.ok) throw new Error("an offline file could not be downloaded")
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.length !== item.bytes || bytes[0] !== 31 || bytes[1] !== 139) {
+  const reader = response.body.getReader()
+  const bytes = new Uint8Array(item.bytes)
+  let offset = 0
+  try {
+    while (true) {
+      const {value, done} = await reader.read()
+      if (done) break
+      if (offset + value.length > bytes.length) {
+        await reader.cancel()
+        throw new Error("an offline file exceeded its expected size")
+      }
+      bytes.set(value, offset)
+      offset += value.length
+      transferred(value.length)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (offset !== bytes.length || bytes[0] !== 31 || bytes[1] !== 139) {
     throw new Error("an offline file is incomplete")
   }
-  const expected = item.path.match(/-([a-f0-9]{20})\.[a-z]+\.gz$/)?.[1]
+  const expected = item.path.match(/-([a-f0-9]{20})(?:\.[a-z]+)?\.gz$/)?.[1]
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
   const actual = Array.from(hash.subarray(0, 10), byte => byte.toString(16).padStart(2, "0")).join("")
   if (actual !== expected) throw new Error("an offline file failed its integrity check")
@@ -72,10 +90,11 @@ async function download(cache, items, label, progress) {
       const item = items[next++]
       try {
         const url = asseturl(item.path)
-        const file = await filebody(await timedfetch(url, 45000), item)
+        const file = await filebody(await timedfetch(url, 120000), item, size => {
+          bytes += size
+          progress(label, bytes, total)
+        })
         await cache.put(url, new Response(file))
-        bytes += item.bytes
-        progress(label, bytes, total)
       } catch (error) {
         failure = error
       }
@@ -164,10 +183,10 @@ export async function catalog(progress) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function bucket(key) {
+function bucket(key, bits) {
   let hash = 2166136261
   for (const byte of new TextEncoder().encode(key)) hash = Math.imul(hash ^ byte, 16777619)
-  return (hash >>> 24).toString(16).padStart(2, "0")
+  return (hash >>> (32 - bits)).toString(16).padStart(2, "0")
 }
 
 async function imagechunk(cache, item) {
@@ -180,13 +199,13 @@ async function imagechunk(cache, item) {
 }
 
 export async function thumbnail(data, key) {
-  const item = data.buckets.get(bucket(key))
+  const item = data.buckets.get(bucket(key, data.manifest.thumbbits ?? 8))
   if (!item) return null
   let pending = images.get(item.path)
   images.delete(item.path)
   if (!pending) pending = imagechunk(data.cache, item)
   images.set(item.path, pending)
-  if (images.size > 24) images.delete(images.keys().next().value)
+  if (images.size > 5) images.delete(images.keys().next().value)
   const {blob, index, start} = await pending
   if (!Object.hasOwn(index, key)) return null
   const [offset, length] = index[key]
