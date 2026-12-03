@@ -3,7 +3,6 @@ import {opencollection, readcollection, recordpull, togglefavorite} from "./coll
 
 const select = name => document.querySelector("." + name)
 const format = new Intl.NumberFormat()
-const perpage = 40
 const titles = new Map([
   ["demon-easy", "easy demon"], ["demon-medium", "medium demon"],
   ["demon-hard", "hard demon"], ["demon-insane", "insane demon"],
@@ -22,53 +21,25 @@ const custompacks = new Map(pooltitles)
 const pools = new Map()
 const metadata = new Map()
 const currentkeys = new Set()
+const categories = {packs: "all", collection: "all"}
 let database
 let collection = new Map()
 let data
-let page = 0
+let mode = "packs"
+let index = 0
 let selected
-let refreshing = false
+let checking
+let loading = true
 let updated = false
 let opening = false
 let favoriting = false
+let draws = []
+let matches = []
+let owned = 0
+let progressframe
+let progressinfo
 
 /*//////////////////////////////////////////////////////////////////////*/
-
-function message(text, value, total) {
-  const progress = select("loadprogress")
-  select("progresslabel").hidden = !total
-  select("loadstatus").textContent = text + (total ? " · " + size(value) + " / " + size(total) : "…")
-  if (total) {
-    progress.max = total
-    progress.value = value
-  }
-}
-
-function size(bytes) {
-  return (bytes / 1e6).toFixed(1) + "mb"
-}
-
-function connection() {
-  select("offlinestate").textContent = updated ? "update ready · reload to use it" :
-    navigator.onLine ? "ready for offline play" : "offline · using saved levels"
-}
-
-async function refresh() {
-  if (!data || refreshing || updated || !navigator.onLine) return
-  refreshing = true
-  try {
-    updated = await data.refresh((label, value, total) => {
-      select("offlinestate").textContent = total ? label + " · " + Math.floor(value / total * 100) + "%" : label
-    })
-  } catch {
-    connection()
-    if (navigator.onLine) select("offlinestate").textContent = "using saved levels · update unavailable"
-    return
-  } finally {
-    refreshing = false
-  }
-  connection()
-}
 
 function node(tag, classname, value) {
   const element = document.createElement(tag)
@@ -77,7 +48,145 @@ function node(tag, classname, value) {
   return element
 }
 
+function sprite(name, classname) {
+  const image = node("img", classname)
+  image.alt = ""
+  image.src = "assets/" + name + ".webp"
+  return image
+}
+
+function gold(label, value) {
+  if (label.dataset.text === value) return
+  if (window.setgoldtext) window.setgoldtext(label, value)
+  else label.textContent = value
+}
+
+function size(bytes) {
+  return (bytes / 1e6).toFixed(1) + "mb"
+}
+
+function renderprogress() {
+  progressframe = undefined
+  if (!progressinfo) return
+  const {text, value, total} = progressinfo
+  const track = select("gachaprogress")
+  track.hidden = !total
+  gold(select("loadstatus").querySelector("gold"), text)
+  if (!total) return
+
+  const downloaded = select("loadedsize")
+  const filesize = select("totalsize")
+  downloaded.textContent = size(value)
+  filesize.textContent = size(total)
+  const fraction = Math.min(1, value / total)
+  const width = track.clientWidth
+  const left = Math.max(0, Math.min(width - downloaded.offsetWidth, width * fraction - downloaded.offsetWidth / 2))
+  const gap = width - left - downloaded.offsetWidth - filesize.offsetWidth
+  track.style.setProperty("--gdprogress", fraction * 100 + "%")
+  track.style.setProperty("--downloadpin", left + "px")
+  track.style.setProperty("--totalopacity", String(Math.min(1, Math.max(0, gap / 22))))
+  track.setAttribute("aria-valuenow", String(Math.round(fraction * 100)))
+  track.setAttribute("aria-valuetext", text + " " + size(value) + " of " + size(total))
+}
+
+function message(text, value = 0, total = 0) {
+  progressinfo = {text, value, total}
+  if (progressframe == null) progressframe = requestAnimationFrame(renderprogress)
+}
+
+new ResizeObserver(() => {
+  if (loading && !select("gachaprogress").hidden && progressframe == null) {
+    progressframe = requestAnimationFrame(renderprogress)
+  }
+}).observe(select("loader"))
+
+function connection(note) {
+  select("offlinestate").textContent = note ??
+    (navigator.onLine ? (updated ? "update ready" : "") : "offline")
+}
+
+function checkremote() {
+  checking ??= data.refresh((text, value, total) => {
+    if (loading) message(text, value, total)
+    else connection(total ? text + " · " + Math.floor(value / total * 100) + "%" : text)
+  }).finally(() => { checking = undefined })
+  return checking
+}
+
+async function refresh() {
+  if (!data || checking || loading || updated || !navigator.onLine) return
+  try {
+    updated = await checkremote()
+    connection()
+  } catch {
+    connection(navigator.onLine ? "using saved data" : "offline")
+  }
+}
+
+function setloading(value) {
+  loading = value
+  select("loader").hidden = !value
+  select("game").hidden = value
+  select("openrefresh").disabled = value || opening
+  select("loaderror").hidden = true
+  select("loadretry").hidden = true
+}
+
+function showdialog(dialog) {
+  if (window.gdshowdialog) window.gdshowdialog(dialog)
+  else dialog.showModal()
+}
+
+async function start() {
+  setloading(true)
+  try {
+    data = await catalog(message)
+    database ??= await opencollection()
+    collection = await readcollection(database)
+    installpacks()
+    setloading(false)
+    connection()
+    void refresh()
+  } catch (error) {
+    message("could not start gd gacha")
+    select("loaderror").textContent = error.message + "."
+    select("loaderror").hidden = false
+    select("loadretry").hidden = false
+  }
+}
+
+async function manualrefresh() {
+  if (loading || opening) return
+  select("refreshdialog").close()
+  setloading(true)
+  message("checking level data")
+  const visible = new Promise(resolve => setTimeout(resolve, 420))
+  let note
+  try {
+    if (navigator.onLine) {
+      if (await checkremote()) {
+        data = await catalog(message)
+        installpacks()
+      }
+      updated = false
+      note = "data up to date"
+    }
+  } catch {
+    note = "using saved data"
+  } finally {
+    await visible
+    setloading(false)
+    connection(note)
+    select("openrefresh").focus()
+  }
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 function installpacks() {
+  pools.clear()
+  metadata.clear()
+  currentkeys.clear()
   for (const [id, name] of pooltitles) {
     pools.set(id, [])
     metadata.set(id, name)
@@ -99,64 +208,88 @@ function installpacks() {
       if (!custompacks.has(id)) pools.get(id)?.push(card)
     }
   }
-  for (const control of [select("packselect"), select("collectionpack")]) {
-    const groups = new Map()
-    control.replaceChildren()
-    for (const [id, deck] of pools) {
-      if (!deck.length) continue
-      const pack = data.manifest.packs.find(entry => entry.id === id)
-      const label = custompacks.has(id) ? "difficulty and rating" : pack?.group ?? "list packs"
-      if (!groups.has(label)) {
-        const group = node("optgroup")
-        group.label = label
-        groups.set(label, group)
-        control.append(group)
-      }
-      const option = node("option", "", metadata.get(id) + " · " + format.format(deck.length))
-      option.value = id
-      groups.get(label).append(option)
+
+  const control = select("categoryselect")
+  const groups = new Map()
+  const packmap = new Map(data.manifest.packs.map(pack => [pack.id, pack]))
+  control.replaceChildren()
+  for (const [id, deck] of pools) {
+    if (id !== "all" && deck.length < 50) continue
+    const pack = packmap.get(id)
+    const label = custompacks.has(id) ? "difficulty and rating" : pack?.group ?? "list packs"
+    if (!groups.has(label)) {
+      const group = node("optgroup")
+      group.label = label
+      groups.set(label, group)
+      control.append(group)
     }
+    const option = node("option", "", metadata.get(id))
+    option.value = id
+    groups.get(label).append(option)
   }
-  poolnote()
+  for (const view of Object.keys(categories)) {
+    if (!Array.from(control.options).some(option => option.value === categories[view])) categories[view] = "all"
+  }
+  select("catalogcount").textContent = format.format(data.cards.length) + " cards"
+  redraw()
 }
 
-function poolnote() {
-  const deck = pools.get(select("packselect").value)
-  select("poolnote").textContent = format.format(deck.length) + " cards in this pack pool · 1 in 20 foil chance per card"
+function changeview(next) {
+  if (next === mode) return
+  mode = next
+  index = 0
+  select("viewpacks").setAttribute("aria-pressed", String(mode === "packs"))
+  select("viewcollection").setAttribute("aria-pressed", String(mode === "collection"))
+  select("collectioncontrols").hidden = mode !== "collection"
+  select("openpack").hidden = mode !== "packs"
+  redraw()
+}
+
+function changecategory() {
+  categories[mode] = select("categoryselect").value
+  index = 0
+  if (mode === "packs") draws = []
+  redraw()
+}
+
+function stepcategory(amount) {
+  const control = select("categoryselect")
+  control.selectedIndex = (control.selectedIndex + amount + control.options.length) % control.options.length
+  changecategory()
+}
+
+function stepcard(amount) {
+  const length = mode === "collection" ? matches.length : draws.length
+  if (length < 2) return
+  index = (index + amount + length) % length
+  showcard()
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function observe(element, key) {
-  observer.observe(element)
-  element.dataset.key = key
+function iconfor(card) {
+  if (card.difficulty === "demon-unknown") return "demon"
+  if (card.difficulty === "demon-impossible") return "demon-extreme"
+  return titles.has(card.difficulty) ? card.difficulty : "unrated"
 }
 
-const observer = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue
-    observer.unobserve(entry.target)
-    void showart(entry.target)
-  }
-}, {rootMargin: "160px"})
-
-async function showart(art) {
+async function showart(art, key) {
   try {
-    const image = await thumbnail(data, art.dataset.key)
+    const image = await thumbnail(data, key)
     if (!image || !art.isConnected) return
     const url = URL.createObjectURL(image)
-    const img = node("img")
+    const img = node("img", "levelthumbnail")
     img.alt = ""
     img.decoding = "async"
     img.onload = img.onerror = () => URL.revokeObjectURL(url)
     img.src = url
     art.append(img)
   } catch {
-    art.textContent = "thumbnail unavailable"
+    art.title = "thumbnail unavailable"
   }
 }
 
-function cardelement(card, draw, order, passive = false) {
+function cardelement(card, draw, passive = false) {
   const saved = collection.get(card.key)
   const element = node(passive ? "div" : "button", "card")
   element.dataset.difficulty = card.difficulty
@@ -166,25 +299,47 @@ function cardelement(card, draw, order, passive = false) {
   }
   if (draw ? draw.foil : saved?.foil) element.dataset.foil = ""
   if (!draw && !saved?.count && !passive) element.dataset.missing = ""
-  if (draw) element.style.setProperty("--order", order)
 
-  const art = node("span", "cardart", "no thumbnail")
+  const icon = iconfor(card)
+  const art = node("span", "cardart")
+  art.append(sprite(icon, "cardfallback"))
   const body = node("span", "cardbody")
   body.append(node("span", "cardname", card.name))
   if (card.creator) body.append(node("span", "cardcreator", "by " + card.creator))
   const type = titles.get(card.difficulty) ?? "list level"
-  body.append(node("span", "cardtype", card.mode === "platformer" ? type + " · platformer" : type))
+  const typebox = node("span", "cardtype")
+  typebox.append(sprite(icon, "typeicon"), card.mode === "platformer" ? type + " · platformer" : type)
+  if (card.mode === "platformer") typebox.append(sprite("platformer", "typeicon"))
+  if (["featured", "epic", "legendary", "mythic"].includes(card.feature)) typebox.append(sprite(card.feature, "typeicon"))
+  body.append(typebox)
   element.append(art, body)
 
   const tag = draw ? [draw.foil && "foil", draw.first && "new"].filter(Boolean).join(" · ") :
     saved?.count ? "×" + format.format(saved.count) + (saved.foil ? " · foil" : "") : ""
   if (tag) element.append(node("span", "cardtag", tag))
-  observe(art, card.key)
+  queueMicrotask(() => { if (art.isConnected) void showart(art, card.key) })
   return element
 }
 
-function releaseimages(container) {
-  for (const art of container.querySelectorAll(".cardart")) observer.unobserve(art)
+function showcard() {
+  const collecting = mode === "collection"
+  const entries = collecting ? matches : draws
+  const card = collecting ? entries[index] : entries[index]?.card
+  const display = select("carddisplay")
+  const position = select("cardposition")
+  if (card) {
+    display.replaceChildren(cardelement(card, collecting ? undefined : entries[index]))
+    position.textContent = format.format(index + 1) + " / " + format.format(entries.length) +
+      (collecting ? " · " + format.format(owned) + " collected" : "")
+  } else if (collecting) {
+    display.replaceChildren(node("p", "emptycollection", "no matching cards"))
+    position.textContent = ""
+  } else {
+    display.replaceChildren(sprite("pack", "packicon"))
+    position.textContent = ""
+  }
+  select("previouscard").disabled = entries.length < 2
+  select("nextcard").disabled = entries.length < 2
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -201,10 +356,10 @@ function drawpack(deck) {
   const keys = new Set()
   return Array.from({length: 5}, () => {
     if (keys.size === deck.length) keys.clear()
-    let index
-    do { index = randomint(deck.length) } while (keys.has(index))
-    keys.add(index)
-    return {card: deck[index], foil: randomint(20) === 0}
+    let roll
+    do { roll = randomint(deck.length) } while (keys.has(roll))
+    keys.add(roll)
+    return {card: deck[roll], foil: randomint(20) === 0}
   })
 }
 
@@ -213,31 +368,35 @@ function merge(records) {
 }
 
 async function openpack() {
-  if (opening) return
+  if (opening || loading) return
   const button = select("openpack")
   const status = select("pullstatus")
+  const category = categories.packs
   opening = true
   button.disabled = true
+  select("openrefresh").disabled = true
   try {
-    const draws = drawpack(pools.get(select("packselect").value))
-    const {records, added} = await recordpull(database, draws)
+    const result = drawpack(pools.get(category))
+    const {records, added} = await recordpull(database, result)
     merge(records)
-    const grid = select("pullgrid")
-    releaseimages(grid)
-    grid.replaceChildren(...draws.map((draw, order) => {
-      draw.first = added.delete(draw.card.key)
-      return cardelement(draw.card, draw, order)
-    }))
-    select("emptyreveal").hidden = true
-    const newly = draws.filter(draw => draw.first).length
-    const foil = draws.filter(draw => draw.foil).length
-    status.replaceChildren(newly + " new · " + foil + " foil" + (foil === 1 ? "" : "s"),
-      node("span", "accessible", " · " + draws.map(draw => draw.card.name).join(", ")))
+    for (const draw of result) draw.first = added.delete(draw.card.key)
+    if (category === categories.packs) {
+      draws = result
+      if (mode === "packs") {
+        index = 0
+        showcard()
+      }
+    }
+    if (mode === "collection") redraw(matches[index]?.key)
+    status.classList.add("accessible")
+    status.textContent = result.map(draw => draw.card.name).join(", ")
   } catch {
+    status.classList.remove("accessible")
     status.textContent = "could not save this pack. try again."
   } finally {
     opening = false
     button.disabled = false
+    select("openrefresh").disabled = loading
   }
 }
 
@@ -245,8 +404,8 @@ function rank(card, id) {
   return card.packs.find(pack => pack.id === id)?.rank ?? Infinity
 }
 
-function showcollection() {
-  const id = select("collectionpack").value
+function searchcollection(preferred) {
+  const id = categories.collection
   const deck = id === "all" ? pools.get(id).concat(
     [...collection.values()].filter(record => record.card && !currentkeys.has(record.key) &&
       (record.count || record.favorite)).map(record => record.card)
@@ -254,14 +413,16 @@ function showcollection() {
   const filter = select("cardfilter").value
   const sort = select("cardsort").value
   const query = select("cardsearch").value.trim().toLocaleLowerCase()
-  const cards = deck.filter(card => {
+  owned = 0
+  matches = deck.filter(card => {
     const count = collection.get(card.key)
+    if (count?.count) owned++
     if ((filter === "owned" && !count?.count) || (filter === "missing" && count?.count) ||
       (filter === "foil" && !count?.foil) || (filter === "favorites" && !count?.favorite)) return false
     return !query || [card.name, card.creator, card.levelid].some(value =>
       String(value ?? "").toLocaleLowerCase().includes(query))
   })
-  cards.sort((left, right) => {
+  matches.sort((left, right) => {
     const a = collection.get(left.key)
     const b = collection.get(right.key)
     let priority = 0
@@ -270,18 +431,14 @@ function showcollection() {
     if (sort === "count") priority = (b?.count ?? 0) - (a?.count ?? 0)
     return priority || left.name.localeCompare(right.name)
   })
-  const owned = deck.filter(card => collection.get(card.key)?.count).length
-  const pages = Math.max(1, Math.ceil(cards.length / perpage))
-  page = Math.min(page, pages - 1)
-  const grid = select("collectiongrid")
-  releaseimages(grid)
-  grid.replaceChildren(...cards.slice(page * perpage, (page + 1) * perpage).map(card => cardelement(card)))
-  select("collectionstatus").textContent = format.format(owned) + " / " + format.format(deck.length) +
-    " collected · " + (cards.length ? format.format(cards.length) + " shown by filter" : "no matching cards")
-  select("pages").hidden = pages < 2
-  select("pagenumber").textContent = (page + 1) + " / " + pages
-  select("prevpage").disabled = page === 0
-  select("nextpage").disabled = page >= pages - 1
+  if (preferred) index = Math.max(0, matches.findIndex(card => card.key === preferred))
+  index = Math.max(0, Math.min(index, matches.length - 1))
+}
+
+function redraw(preferred) {
+  select("categoryselect").value = categories[mode]
+  if (mode === "collection") searchcollection(preferred)
+  showcard()
 }
 
 function details(card) {
@@ -289,70 +446,53 @@ function details(card) {
   const dialog = select("carddialog")
   const body = select("dialogbody")
   const saved = collection.get(card.key)
-  const ranks = node("ul")
+  const ranks = node("ul", "cardranks")
   for (const {id, rank} of card.packs) {
     if (metadata.has(id)) ranks.append(node("li", "", metadata.get(id) + (rank != null ? " · #" + rank : "")))
   }
-  releaseimages(body)
-  body.replaceChildren(cardelement(card, null, 0, true))
+  body.replaceChildren(cardelement(card, null, true))
   if (!currentkeys.has(card.key)) body.append(node("p", "", "retired card"))
-  if (card.levelid != null) {
-    body.append(node("p", "", (card.server === "19gdps" ? "1.9 GDPS id " : "level id ") + card.levelid))
-  }
+  if (card.levelid != null) body.append(node("p", "", (card.server === "19gdps" ? "1.9 GDPS id " : "level id ") + card.levelid))
   body.append(node("p", "", format.format(saved?.count ?? 0) + " owned · " + format.format(saved?.foil ?? 0) + " foil"))
   if (ranks.childElementCount) body.append(ranks)
-  select("favorite").textContent = saved?.favorite ? "remove favorite" : "add favorite"
-  if (!dialog.open) dialog.showModal()
-}
-
-function view(collectionview) {
-  select("viewpacks").setAttribute("aria-pressed", String(!collectionview))
-  select("viewcollection").setAttribute("aria-pressed", String(collectionview))
-  select("packsview").hidden = collectionview
-  select("collectionview").hidden = !collectionview
-  if (collectionview) showcollection()
-}
-
-async function start() {
-  select("loadretry").hidden = true
-  select("loadtitle").textContent = "setting up offline play"
-  try {
-    data = await catalog(message)
-    database ??= await opencollection()
-    collection = await readcollection(database)
-    installpacks()
-    select("loader").hidden = true
-    select("game").hidden = false
-    connection()
-    void refresh()
-  } catch (error) {
-    select("loadtitle").textContent = "could not start gd gacha"
-    select("loadstatus").textContent = error.message + "."
-    select("progresslabel").hidden = true
-    select("loadretry").hidden = false
-  }
+  select("favorite").setAttribute("aria-pressed", String(Boolean(saved?.favorite)))
+  select("favoriteicon").src = saved?.favorite ? "assets/star.webp" : "assets/star-off.webp"
+  gold(select("favorite").querySelector("gold"), saved?.favorite ? "remove favorite" : "favorite")
+  if (!dialog.open) showdialog(dialog)
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-select("packselect").addEventListener("change", poolnote)
+select("categoryselect").addEventListener("change", changecategory)
 select("openpack").addEventListener("click", openpack)
-select("viewpacks").addEventListener("click", () => view(false))
-select("viewcollection").addEventListener("click", () => view(true))
+select("viewpacks").addEventListener("click", () => changeview("packs"))
+select("viewcollection").addEventListener("click", () => changeview("collection"))
 select("loadretry").addEventListener("click", start)
-for (const name of ["cardsearch", "cardfilter", "collectionpack", "cardsort"]) {
+select("opensources").addEventListener("click", () => showdialog(select("sourcesdialog")))
+select("openrefresh").addEventListener("click", () => showdialog(select("refreshdialog")))
+select("confirmrefresh").addEventListener("click", manualrefresh)
+for (const name of ["cardsearch", "cardfilter", "cardsort"]) {
   select(name).addEventListener("input", () => {
-    page = 0
-    showcollection()
+    index = 0
+    redraw()
   })
 }
-for (const [name, amount] of [["prevpage", -1], ["nextpage", 1]]) {
-  select(name).addEventListener("click", () => {
-    page += amount
-    showcollection()
-    select("collectionstatus").scrollIntoView({block: "nearest"})
-  })
+const directions = [
+  ["previouscard", "ArrowLeft", stepcard, -1], ["nextcard", "ArrowRight", stepcard, 1],
+  ["previouscategory", "ArrowUp", stepcategory, -1], ["nextcategory", "ArrowDown", stepcategory, 1]
+]
+for (const [name, , action, amount] of directions) {
+  select(name).addEventListener("click", () => action(amount))
 }
+document.addEventListener("keydown", event => {
+  if (loading || event.altKey || event.ctrlKey || event.metaKey ||
+    event.target.closest?.("input, select, textarea, [contenteditable], dialog") ||
+    document.querySelector(".gddialog[open]")) return
+  const direction = directions.find(([, key]) => key === event.key)
+  if (!direction) return
+  event.preventDefault()
+  direction[2](direction[3])
+})
 select("favorite").addEventListener("click", async () => {
   if (favoriting || !selected) return
   favoriting = true
@@ -360,9 +500,9 @@ select("favorite").addEventListener("click", async () => {
   try {
     merge(await togglefavorite(database, card))
     if (select("carddialog").open && selected === card) details(card)
-    if (!select("collectionview").hidden) showcollection()
+    if (mode === "collection") redraw(card.key)
   } catch {
-    select("favorite").textContent = "retry favorite"
+    gold(select("favorite").querySelector("gold"), "retry favorite")
   } finally {
     favoriting = false
   }
@@ -372,7 +512,7 @@ window.addEventListener("online", () => { if (data) { connection(); void refresh
 window.addEventListener("pageshow", async event => {
   if (!event.persisted || !database) return
   collection = await readcollection(database)
-  if (!select("collectionview").hidden) showcollection()
+  if (mode === "collection") redraw(matches[index]?.key)
   void refresh()
 })
 void start()
