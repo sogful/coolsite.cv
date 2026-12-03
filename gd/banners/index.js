@@ -84,7 +84,9 @@ try {
   const response = await fetch("banners.json");
   if (!response.ok) throw new Error(String(response.status));
   const levels = await response.json();
-  gallery.append(...levels.filter(level => level.files.length).map(card));
+  const available = levels.filter(level => level.files.length);
+  available.sort((a,b) => b.files.length - a.files.length || b.downloads - a.downloads);
+  gallery.append(...available.map(card));
   if (!gallery.querySelector(".banner")) status.textContent = "no banners available yet";
 } catch {
   status.textContent = "couldn't load banners";
