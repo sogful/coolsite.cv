@@ -25,18 +25,34 @@
                 <span class="hint" id="filesize"></span>
             </div>
             <div class="optionrow">
-                <label>fps <input type="number" id="fps" min="1" max="50" value="24"></label>
-                <label class="automatic"><input type="checkbox" id="autofps"> choose a safe fps</label>
-                <label>speed <input class="speed" type="number" min="0.25" max="16" step="0.01" value="1">×</label>
-                <label><input type="checkbox" id="loop" checked> loop</label>
+                <label>fps
+                    <select class="fpsmode">
+                        <option value="specific">specific</option>
+                        <option value="range">range</option>
+                    </select>
+                </label>
+                <label class="specificfps">value <input class="fps" type="number" min="1" max="50" value="24"></label>
+                <div class="fpsrange" hidden>
+                    <label>min <input class="minfps" type="number" min="1" max="50" value="15"></label>
+                    <label>max <input class="maxfps" type="number" min="1" max="50" value="24"></label>
+                </div>
+                <div class="optional">
+                    <label><input class="customspeed" type="checkbox"><span class="optionalname">use custom speed</span></label>
+                    <label>speed <input class="speed" type="number" min="0.25" max="16" step="0.01" value="1">×</label>
+                </div>
+                <label><input class="loop" type="checkbox" checked> loop</label>
             </div>
             <div class="optionrow">
-                <label>max size <input type="number" id="limit" min="0.1" step="0.1" value="9">mb</label>
-                <label class="automatic"><input type="checkbox" id="autolimit" checked> fit the size limit</label>
+                <div class="optional">
+                    <label><input class="customlimit" type="checkbox"><span class="optionalname">use custom size limit</span></label>
+                    <label>max size <input class="limit" type="number" min="0.1" step="0.1" value="9">mb</label>
+                </div>
+                <label class="automatic"><input class="autolimit" type="checkbox" checked> fit the size limit</label>
                 <label class="automatic"><input class="adaptive" type="checkbox"> higher quality (slower)</label>
             </div>
             <div class="actionrow">
                 <button class="btn" id="convert" type="button">convert</button>
+                <button class="btn variations" type="button">generate variations</button>
                 <button class="btn" id="stop" type="button" disabled>stop</button>
                 <span class="status" id="status"></span>
             </div>

@@ -27,6 +27,20 @@
     margin-top: 0.75em;
 }
 .speed {width: 4.5em}
+.optional, .fpsrange:not([hidden]) {
+    display: inline-flex; align-items: center;
+    gap: 0.4em;
+}
+.specificfps[hidden] {display: none}
+.optionalname {
+    position: absolute; width: 1px;
+    height: 1px; overflow: hidden;
+    clip-path: inset(50%);
+}
+.variationresults {
+    display: grid; gap: 0.45em;
+    grid-template-columns: repeat(auto-fit,minmax(12ch,1fr));
+}
 .dimensions:not([hidden]) {
     display: flex; flex-wrap: wrap;
     align-items: center; gap: 0.7em 1.2em;

@@ -1,4 +1,4 @@
-import {convertvideo} from "/assets/static/js/gifski/conversion.js";
+import {convertvideo, createconverter} from "/assets/static/js/gifski/conversion.js";
 
 const videofile = document.querySelector("#videofile");
 const filesize = document.querySelector("#filesize");
@@ -29,13 +29,24 @@ const trimselected = document.querySelector("#trimselected");
 const trimleft = document.querySelector("#trimleft");
 const trimright = document.querySelector("#trimright");
 const trimplayhead = document.querySelector("#trimplayhead");
-const fpsinput = document.querySelector("#fps");
-const autofpsinput = document.querySelector("#autofps");
-const loopinput = document.querySelector("#loop");
-const limitinput = document.querySelector("#limit");
-const autolimitinput = document.querySelector("#autolimit");
+const fpsinput = document.querySelector(".fps");
+const fpsmode = document.querySelector(".fpsmode");
+const fpsrange = document.querySelector(".fpsrange");
+const minfps = document.querySelector(".minfps");
+const maxfps = document.querySelector(".maxfps");
+const loopinput = document.querySelector(".loop");
+const limitinput = document.querySelector(".limit");
+const autolimitinput = document.querySelector(".autolimit");
+const customlimit = document.querySelector(".customlimit");
 const speedinput = document.querySelector(".speed");
+const customspeed = document.querySelector(".customspeed");
 const adaptiveinput = document.querySelector(".adaptive");
+const variations = document.querySelector(".variations");
+const params = new URLSearchParams(location.search);
+const presetwidth = paramnumber("width", 1, 5120);
+const presetheight = paramnumber("height", 1, 5120);
+const presetstart = paramnumber("start", 0);
+const presetend = paramnumber("end", 0);
 const automaticmemorybudget = 1024 * 1024 * 1024;
 const outputedges = [256, 320, 426, 640, 854, 960, 1280, 1920, 2560, 3840, 5120];
 const cropratios = ["source", "free", "1:1", "4:5", "5:4", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "16:10", "18:9", "19.5:9", "21:9", "32:9", "69:9"];
@@ -45,6 +56,7 @@ let videoinput = null;
 let inputworker = null;
 let sourcevideo = null;
 let outputurl = null;
+const variationurls = [];
 let currentconversion = null;
 const disabledcontrols = new Map();
 let running = false;
@@ -74,6 +86,7 @@ videofile.addEventListener("change", ()=>{
     exactsize = null;
     if (outputurl) URL.revokeObjectURL(outputurl);
     outputurl = null;
+    clearvariations();
     output.replaceChildren();
     output.hidden = true;
     progresspanel.hidden = true;
@@ -99,12 +112,13 @@ videofile.addEventListener("change", ()=>{
     } else loadvideo(file);
 });
 
-[autofpsinput].forEach(input=>{
+for (const input of [fpsmode, customspeed, customlimit, autolimitinput]) {
     input.addEventListener("change", ()=>{
         syncautomaticinputs();
+        syncplaybackspeed();
         updateestimate();
     });
-});
+}
 
 fulldurationinput.addEventListener("change", ()=>{
     syncfullrange();
@@ -125,58 +139,67 @@ trimendinput.addEventListener("input", ()=>syncsliderrange("end"));
 trimleft.addEventListener("click", ()=>playtrimedge("start"));
 trimright.addEventListener("click", ()=>playtrimedge("end"));
 
-[fpsinput, limitinput].forEach(input=>{
+[fpsinput, minfps, maxfps, limitinput, speedinput].forEach(input=>{
     input.addEventListener("input", updateestimate);
     input.addEventListener("change", updateestimate);
 });
 
-autolimitinput.addEventListener("change", syncautomaticinputs);
-speedinput.addEventListener("input", ()=> {
+speedinput.addEventListener("input", syncplaybackspeed);
+
+function syncplaybackspeed(){
     if (sourcevideo) {
         sourcevideo.defaultPlaybackRate = conversionspeed();
         sourcevideo.playbackRate = sourcevideo.defaultPlaybackRate;
     }
-    updateestimate();
-});
+}
 
 stopbutton.addEventListener("click", ()=>{
-    running = false;
     currentconversion?.abort();
-    setprogress(Number(progressbar.value), "conversion stopped", "no output was created.");
+    setprogress(Number(progressbar.value), "conversion stopped", "");
     status.textContent = "stopped";
     stopbutton.disabled = true;
 });
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-convert.addEventListener("click", async ()=>{
+convert.addEventListener("click", ()=>runconversion(false));
+variations.addEventListener("click", ()=>runconversion(true));
+
+async function runconversion(batch){
     if (running) return;
     if (!sourcevideo || !fileurl) {
         status.textContent = "pick a video first";
         return;
     }
+    if (!sourcevideo.videoWidth) {
+        status.textContent = "waiting for video metadata";
+        return;
+    }
 
-    const settings = readsettings(sourcevideo);
+    const settings = readsettings(sourcevideo, batch);
     if (!settings) return;
+    if (batch) restoreeditor();
+    clearvariations();
     setrunning(true);
     output.replaceChildren();
     output.hidden = true;
     warning.textContent = "";
+    status.textContent = "converting";
     conversionstarted = performance.now();
     setprogress(0, "preparing conversion", progresssettings(settings));
 
     try {
         sourcevideo.pause();
         currentconversion = new AbortController();
+        if (batch) return await generatevariations(settings, currentconversion.signal);
         const file = await convertvideo(videoinput, settings, setprogress, currentconversion.signal);
-        if (!running) return;
+        if (currentconversion.signal.aborted) return;
         showoutput(file, settings);
-        if (!running) return;
         const resulttext = formatbytes(file.size);
         setprogress(100, "conversion complete!", `${resulttext} created in ${formattime(performance.now() - conversionstarted)}.`);
         status.textContent = "done";
     } catch (error) {
-        if (running) {
+        if (!currentconversion?.signal.aborted) {
             const message = friendlyerror(error, settings);
             const failedstage = progressstage;
             setprogress(Number(progressbar.value), "conversion failed", `failed while ${failedstage}.\n${message}`);
@@ -187,7 +210,72 @@ convert.addEventListener("click", async ()=>{
         currentconversion = null;
         setrunning(false);
     }
-});
+}
+
+function clearvariations(){
+    for (const url of variationurls) URL.revokeObjectURL(url);
+    variationurls.length = 0;
+}
+
+async function generatevariations(settings, signal){
+    const list = document.createElement("div");
+    list.className = "variationresults";
+    output.append(list);
+    output.hidden = false;
+    let converter = createconverter();
+    let completed = 0;
+    let index = 0;
+    try {
+        for (const scale of [1, 2]) {
+            const width = Math.max(1, Math.round(settings.width / scale));
+            const height = Math.max(1, Math.round(settings.height / scale));
+            for (const fps of [24, 20, 15]) {
+                if (signal.aborted) return;
+                const variant = {...settings, width, height, fps, automatic: []};
+                const label = `${fps}fps · ${width}x${height}`;
+                const progress = (percent, title, details)=>setprogress((index + percent/100) / 6 * 100, `${index+1}/6 · ${title}`, details);
+                progress(0, label, "");
+                try {
+                    const memory = estimateframememory(variant);
+                    if (memory > automaticmemorybudget) throw new Error(memorymessage(variant, memory));
+                    if (converter.closed) converter = createconverter();
+                    const file = await convertvideo(videoinput, variant, progress, signal, converter);
+                    if (signal.aborted) return;
+                    const link = document.createElement("a");
+                    link.className = "btn";
+                    link.href = URL.createObjectURL(file);
+                    variationurls.push(link.href);
+                    link.download = `out-${fps}fps-${width}x${height}.gif`;
+                    link.textContent = label;
+                    list.append(link);
+                    completed++;
+                } catch (error) {
+                    if (signal.aborted) return;
+                    const failed = document.createElement("button");
+                    failed.className = "btn";
+                    failed.disabled = true;
+                    failed.type = "button";
+                    failed.textContent = label;
+                    failed.title = friendlyerror(error, variant);
+                    list.append(failed);
+                }
+                index++;
+            }
+        }
+        setprogress(100, "variations complete", `${completed} of 6 GIFs created in ${formattime(performance.now() - conversionstarted)}.`);
+        status.textContent = completed ? "done" : "no variations could be created";
+    } finally {
+        converter.close();
+    }
+}
+
+function restoreeditor(){
+    videostage.querySelector(".gifpreview")?.remove();
+    for (const element of videostage.children) element.hidden = false;
+    trimeditor.hidden = false;
+    if (outputurl) URL.revokeObjectURL(outputurl);
+    outputurl = null;
+}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
@@ -264,6 +352,8 @@ function showvideo(){
     stage.append(surface);
     videostage.append(controls, stage);
     video.addEventListener("loadedmetadata", ()=>{
+        video.defaultPlaybackRate = conversionspeed();
+        video.playbackRate = video.defaultPlaybackRate;
         setuptrim(video);
         setupcrop(video, resolutionselect, aspectselect, cropbox, dimensions);
     }, {once: true});
@@ -289,6 +379,16 @@ function setupcrop(video, resolutionselect, aspectselect, cropbox, dimensions){
         if (!exactsize) updateresolutions(resolutionselect, video);
         updateestimate();
     };
+    if (presetwidth !== null && presetheight !== null) {
+        updateresolutions(resolutionselect, video);
+        exactsize = {width: Math.round(presetwidth), height: Math.round(presetheight)};
+        width.value = exactsize.width;
+        height.value = exactsize.height;
+        resolutionselect.value = "custom";
+        dimensions.hidden = false;
+        croplabel.hidden = true;
+        setdimensions();
+    }
     resolutionselect.addEventListener("change", ()=>{
         const edge = resolutionselect.value;
         if (edge === "custom") {
@@ -312,6 +412,7 @@ function setupcrop(video, resolutionselect, aspectselect, cropbox, dimensions){
         input.addEventListener("input", setdimensions);
         input.addEventListener("change", ()=> {
             setdimensions();
+            if (!exactsize) return;
             width.value = exactsize.width;
             height.value = exactsize.height;
         });
@@ -422,6 +523,18 @@ function setuptrim(video){
     trimstartinput.max = duration;
     trimendinput.max = duration;
     trimeditor.hidden = false;
+    startinput.value = "0";
+    endinput.value = duration;
+    fulldurationinput.checked = true;
+    if (presetstart !== null || presetend !== null) {
+        const start = Math.min(presetstart ?? 0, duration);
+        const end = Math.min(presetend ?? duration, duration);
+        if (start < end) {
+            startinput.value = start;
+            endinput.value = end;
+            fulldurationinput.checked = false;
+        }
+    }
     syncfullrange();
     updateplayhead(video);
     updateestimate();
@@ -537,29 +650,38 @@ function restricttotrim(video){
 }
 
 function syncautomaticinputs(){
-    fpsinput.disabled = autofpsinput.checked;
+    const ranged = fpsmode.value === "range";
+    fpsrange.hidden = !ranged;
+    fpsinput.closest(".specificfps").hidden = ranged;
+    customlimit.disabled = !autolimitinput.checked;
+    limitinput.disabled = !autolimitinput.checked || !customlimit.checked;
+    speedinput.disabled = !customspeed.checked;
+    if (!customlimit.checked) limitinput.value = limitinput.defaultValue;
+    if (!customspeed.checked) speedinput.value = speedinput.defaultValue;
     adaptiveinput.disabled = !autolimitinput.checked;
+}
+
+function encodesettings(duration, resolution){
+    return resolveautosettings({
+        duration,
+        fps: Math.round(numbervalue(fpsinput, 24, 1, 50)),
+        ...resolution,
+        limit: numbervalue(limitinput, 9, 0.1) * 1000000,
+    });
 }
 
 function updateestimate(){
     const video = sourcevideo;
     const duration = (video && Number.isFinite(video.duration) ? selectedduration(video) : numbervalue(durationinput, 3, 0.001)) / conversionspeed();
     const resolution = currentresolution(video);
-    const settings = resolveautosettings({
-        duration,
-        fps: numbervalue(fpsinput, 24, 1, 50),
-        width: resolution.width,
-        height: resolution.height,
-        limit: numbervalue(limitinput, 9, 0.1) * 1000000,
-        autofps: autofpsinput.checked,
-    });
+    const settings = encodesettings(duration, resolution);
     const framecount = Math.max(2, Math.round(settings.duration * settings.fps));
     const memory = estimateframememory(settings);
     estimate.textContent = `${framecount} frames at ${settings.width}x${settings.height}.`;
     warning.textContent = memory > automaticmemorybudget ? memorymessage(settings, memory) : "";
 }
 
-function readsettings(video){
+function readsettings(video, batch){
     const start = numbervalue(startinput, 0, 0, video.duration);
     const end = fulldurationinput.checked ? video.duration : numbervalue(endinput, video.duration, 0, video.duration);
     const speed = conversionspeed();
@@ -569,16 +691,9 @@ function readsettings(video){
         return null;
     }
     const resolution = currentresolution(video);
-    const settings = resolveautosettings({
-        duration,
-        fps: numbervalue(fpsinput, 24, 1, 50),
-        width: resolution.width,
-        height: resolution.height,
-        limit: numbervalue(limitinput, 9, 0.1) * 1000000,
-        autofps: autofpsinput.checked,
-    });
+    const settings = encodesettings(duration, resolution);
     const memory = estimateframememory(settings);
-    if (memory > automaticmemorybudget) {
+    if (memory > automaticmemorybudget && !batch) {
         const message = memorymessage(settings, memory);
         warning.textContent = message;
         return null;
@@ -598,7 +713,7 @@ function readsettings(video){
 function resolveautosettings(settings){
     const automatic = [];
     let fps = settings.fps;
-    if (settings.autofps) {
+    if (fpsmode.value === "range") {
         fps = findautomaticfps(settings.width, settings.height, settings.duration);
         automatic.push(`${fps}fps`);
     }
@@ -607,8 +722,10 @@ function resolveautosettings(settings){
 
 function findautomaticfps(width, height, duration){
     const allowedfps = [50, 48, 40, 36, 30, 24, 20, 18, 15, 12, 10, 8, 6, 5, 4, 3, 2, 1];
-    const maximum = findmaximumfps(width, height, duration);
-    return allowedfps.find(value=>value <= maximum) || 1;
+    const ends = [numbervalue(minfps, 15, 1, 50), numbervalue(maxfps, 24, 1, 50)].map(Math.round);
+    const low = Math.min(...ends);
+    const high = Math.min(Math.max(...ends), findmaximumfps(width, height, duration));
+    return allowedfps.find(value=>value >= low && value <= high) ?? Math.max(low, high);
 }
 
 function findmaximumfps(width, height, duration){
@@ -617,7 +734,9 @@ function findmaximumfps(width, height, duration){
 
 function currentresolution(video, edge = selectededge){
     if (exactsize) return exactsize;
-    if (!video?.videoWidth) return {width: 640, height: 360};
+    if (!video?.videoWidth) return presetwidth !== null && presetheight !== null
+        ? {width: Math.round(presetwidth), height: Math.round(presetheight)}
+        : {width: 640, height: 360};
     const crop = sourcecrop(video);
     const width = crop?.width ?? video.videoWidth;
     const height = crop?.height ?? video.videoHeight;
@@ -653,11 +772,38 @@ function selectedduration(video){
 }
 
 function numbervalue(input, fallback, minimum, maximum){
-    let value = Number(input.value);
+    let value = input.value === "" ? fallback : Number(input.value);
     if (!Number.isFinite(value)) value = fallback;
     if (minimum !== undefined) value = Math.max(minimum, value);
     if (maximum !== undefined) value = Math.min(maximum, value);
     return value;
+}
+
+function paramnumber(name, minimum, maximum = Infinity){
+    const raw = params.get(name);
+    if (!raw?.trim()) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= minimum && value <= maximum ? value : null;
+}
+
+function applyparams(){
+    for (const [name, input, toggle] of [
+        ["fps", fpsinput], ["minfps", minfps], ["maxfps", maxfps],
+        ["speed", speedinput, customspeed], ["limit", limitinput, customlimit],
+    ]) {
+        const value = paramnumber(name, Number(input.min), input.max ? Number(input.max) : Infinity);
+        if (value === null) continue;
+        input.value = value;
+        if (toggle) toggle.checked = true;
+    }
+    const mode = params.get("fpsmode");
+    if (mode === "specific" || mode === "range") fpsmode.value = mode;
+    else if (params.has("minfps") || params.has("maxfps")) fpsmode.value = "range";
+    for (const [name, input] of [["loop", loopinput], ["autolimit", autolimitinput], ["adaptive", adaptiveinput]]) {
+        const value = params.get(name)?.toLowerCase();
+        if (value === "0" || value === "false") input.checked = false;
+        if (value === "1" || value === "true") input.checked = true;
+    }
 }
 
 function timestampvalue(input, fallback, minimum, maximum) {
@@ -694,9 +840,7 @@ function showoutput(file, settings){
     adjust.textContent = "adjust video";
     adjust.addEventListener("click", ()=>{
         output.hidden = true;
-        image.remove();
-        for (const element of adjustments) element.hidden = false;
-        trimeditor.hidden = false;
+        restoreeditor();
     });
     const detail = document.createElement("span");
     detail.className = "hint";
@@ -770,4 +914,6 @@ function formatbytes(bytes){
     return `${(bytes / 1000000).toFixed(1)}mb`;
 }
 
+applyparams();
 syncautomaticinputs();
+updateestimate();
