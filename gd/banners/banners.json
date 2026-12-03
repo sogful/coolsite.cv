@@ -13,7 +13,8 @@
     ],
     "macro": true,
     "id": 153273269,
-    "downloads": 65788
+    "downloads": 65788,
+    "account": 13549209
   },
   {
     "slug": "brutal",
@@ -27,7 +28,8 @@
     ],
     "macro": true,
     "id": 138356396,
-    "downloads": 571916
+    "downloads": 571916,
+    "account": 1617813
   },
   {
     "slug": "cobwebs",
@@ -43,7 +45,8 @@
     ],
     "macro": true,
     "id": 82172844,
-    "downloads": 927322
+    "downloads": 927322,
+    "account": 13549209
   },
   {
     "slug": "unknown",
@@ -59,7 +62,8 @@
     ],
     "macro": true,
     "id": 88203501,
-    "downloads": 1312587
+    "downloads": 1312587,
+    "account": 13549209
   },
   {
     "slug": "shukketsu",
@@ -70,7 +74,8 @@
     ],
     "creator": "MadisonYuko",
     "id": 75286957,
-    "downloads": 221761
+    "downloads": 221761,
+    "account": 9844644
   },
   {
     "slug": "acu",
@@ -81,7 +86,8 @@
     "creator": "neigefeu",
     "macro": true,
     "id": 61079355,
-    "downloads": 20448051
+    "downloads": 20448051,
+    "account": 5466436
   },
   {
     "slug": "pur1ty",
@@ -93,7 +99,8 @@
     "submitter": "nyaan69",
     "macro": true,
     "id": 3049084,
-    "downloads": 3401016
+    "downloads": 3401016,
+    "account": 103170
   },
   {
     "slug": "no-jokes",
@@ -106,7 +113,8 @@
     "macro": true,
     "id": 84507862,
     "downloads": 364076,
-    "folder": "nojokes"
+    "folder": "nojokes",
+    "account": 21876049
   },
   {
     "slug": "death",
@@ -118,7 +126,8 @@
     "creator": "AleeXhey",
     "submitter": "j5030just",
     "id": 98929172,
-    "downloads": 289128
+    "downloads": 289128,
+    "account": 627119
   },
   {
     "slug": "firework-1",
@@ -133,7 +142,8 @@
     "prefix": "short",
     "submitter": "4cocoya",
     "id": 75206202,
-    "downloads": 5892216
+    "downloads": 5892216,
+    "account": 5461811
   },
   {
     "slug": "firework-2",
@@ -148,7 +158,8 @@
     "prefix": "long",
     "submitter": "4cocoya",
     "id": 75206202,
-    "downloads": 5892216
+    "downloads": 5892216,
+    "account": 5461811
   },
   {
     "slug": "slaughterhouse",
@@ -159,7 +170,8 @@
     "creator": "IcEDCave",
     "submitter": "AH3NOBARBUS0_o",
     "id": 27690100,
-    "downloads": 55929855
+    "downloads": 55929855,
+    "account": 1504161
   },
   {
     "slug": "kowareta",
@@ -169,7 +181,8 @@
     ],
     "creator": "gablor",
     "id": 46763581,
-    "downloads": 1870321
+    "downloads": 1870321,
+    "account": 6145907
   },
   {
     "slug": "sakupen-hell",
@@ -181,7 +194,8 @@
     "macro": true,
     "id": 23262780,
     "downloads": 33101301,
-    "folder": "sakupenhell"
+    "folder": "sakupenhell",
+    "account": 316085
   },
   {
     "slug": "tower-descent",
@@ -194,7 +208,8 @@
     "creator": "pocke",
     "id": 92742742,
     "downloads": 1013855,
-    "folder": "towerdescent"
+    "folder": "towerdescent",
+    "account": 3363623
   },
   {
     "slug": "yoy-did",
@@ -212,7 +227,8 @@
     "macro": true,
     "id": 110133,
     "downloads": 220258,
-    "folder": "yoydid"
+    "folder": "yoydid",
+    "player": 138452
   },
   {
     "slug": "final-destination-1",
@@ -232,7 +248,8 @@
     "creator": "IcEDCave",
     "macro": true,
     "id": 66092652,
-    "downloads": 655620
+    "downloads": 655620,
+    "account": 1504161
   },
   {
     "slug": "final-destination-2",
@@ -252,7 +269,8 @@
     "creator": "IcEDCave",
     "macro": true,
     "id": 66092652,
-    "downloads": 655620
+    "downloads": 655620,
+    "account": 1504161
   },
   {
     "slug": "s33k-h3lp",
@@ -270,6 +288,7 @@
     "macro": true,
     "id": 114717858,
     "downloads": 6527,
-    "folder": "s33kh3lp"
+    "folder": "s33kh3lp",
+    "account": 10660565
   }
 ]

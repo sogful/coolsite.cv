@@ -30,7 +30,14 @@ body {
 .banner h2 { margin: 0; line-height: 1; }
 .banner h2 pusab { font-size: 1.45rem; }
 .banner h2 .qualifier { opacity: .5; }
-.banner > .gdgold { font-size: 1rem; }
+.banner :is(.levellink,.creator) {
+  display: inline-block; text-decoration: none;
+  cursor: var(--gdactioncursor); user-select: none;
+}
+.banner :is(.levellink,.creator):focus-visible {
+  outline: 2px solid var(--gdfocus); outline-offset: 3px;
+}
+.creator .gdgold { font-size: 1rem; }
 .banner-preview {
   position: absolute; inset: 0;
   width: 100%; height: 100%;

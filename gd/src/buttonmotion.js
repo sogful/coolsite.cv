@@ -1,7 +1,7 @@
 (() => {
   if (window.gdshowdialog) return;
 
-  const controls = ".gdbutton, .optionarrow, .gdhub a.button, .buttons > a:has(> img.button)";
+  const controls = ".gdbutton, .gdpress, .optionarrow, .gdhub a.button, .buttons > a:has(> img.button)";
   const accelerate = "cubic-bezier(.333333, 0, .666667, .333333)";
   const decelerate = "cubic-bezier(.333333, .666667, .666667, 1)";
   const bounce = [

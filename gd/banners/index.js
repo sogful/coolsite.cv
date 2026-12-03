@@ -53,16 +53,25 @@ function card(level) {
   video.dataset.src = base + "preview.mp4";
   video.setAttribute("aria-hidden", "true");
   const title = document.createElement("h2");
+  const levellink = link("https://gdbrowser.com/" + level.id, "");
+  levellink.className = "levellink gdpress";
+  title.append(levellink);
   const caption = level.cut ? level.name + " (" + level.cut + ")" : level.name;
   for (const part of caption.split(/(\([^()]*\))/).filter(Boolean)) {
     const name = document.createElement("pusab");
     if (part.startsWith("(")) name.className = "qualifier";
-    if (title.childElementCount) title.append(" ");
+    if (levellink.childElementCount) levellink.append(" ");
     name.textContent = part.trim();
-    title.append(name);
+    levellink.append(name);
   }
   article.append(video, title);
-  if (level.creator) article.append(gold("by " + level.creator));
+  if (level.creator) {
+    const url = level.account ? "u/" + level.account : "search/" + level.player + "?user";
+    const creator = link("https://gdbrowser.com/" + url, "");
+    creator.className = "creator gdpress";
+    creator.append(gold("by " + level.creator));
+    article.append(creator);
+  }
   const buttons = document.createElement("div");
   buttons.className = "downloads";
   for (const [column,fps] of [24,20,15].entries()) {
