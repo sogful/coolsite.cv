@@ -79,11 +79,11 @@ function card(level) {
       const key = String(fps) + (small ? "small" : "");
       if (!level.files.includes(key)) continue;
       const button = link(base + key + ".gif", "");
-      button.className = small ? "gdbutton half" : "gdbutton";
+      button.className = "gdbutton";
       button.title = level.name + " (" + fps + " fps, " + (small ? "340 × 120" : "680 × 240") + ")";
       button.style.gridColumn = column + 1;
       button.style.gridRow = small ? 2 : 1;
-      button.append(gold(small ? "1/2" : fps + " fps"));
+      button.append(gold(fps + "fps"), " ", gold(small ? "120p" : "240p"));
       buttons.append(button);
     }
   }

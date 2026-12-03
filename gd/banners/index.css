@@ -13,23 +13,26 @@ body {
 /*//////////////////////////////////////////////////////////////////////*/
 
 .gallery {
-  display: grid; grid-template-columns: repeat(auto-fit,min(100%,18rem));
+  display: grid; grid-template-columns: repeat(auto-fit,min(100%,20rem));
   justify-content: center; gap: .8rem;
 }
 .gallery-status:empty { display: none; }
 .banner {
   position: relative; isolation: isolate;
-  box-sizing: border-box; aspect-ratio: 4 / 3;
+  box-sizing: border-box; aspect-ratio: 16 / 9;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: .32rem; padding: .7rem;
+  gap: .17rem; padding: .35rem .55rem 1.15rem;
   overflow: hidden; border-radius: .75rem;
   background: #121019; color: #fff;
   box-shadow: 0 2px 5px #001d49;
 }
 .banner h2 { margin: 0; line-height: 1; }
 .banner h2 pusab { font-size: 1.45rem; }
-.banner h2 .qualifier { opacity: .5; }
+.banner h2 .qualifier {
+  display: block; opacity: .5;
+  font-size: .9rem;
+}
 .banner :is(.levellink,.creator) {
   display: inline-block; text-decoration: none;
   cursor: var(--gdactioncursor); user-select: none;
@@ -37,7 +40,8 @@ body {
 .banner :is(.levellink,.creator):focus-visible {
   outline: 2px solid var(--gdfocus); outline-offset: 3px;
 }
-.creator .gdgold { font-size: 1rem; }
+.creator .gdgold { font-size: .9rem; }
+.creator { line-height: 1; }
 .banner-preview {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
@@ -46,16 +50,20 @@ body {
 }
 .downloads {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
-  width: min(100%,15.75rem); gap: .18rem .28rem;
+  width: min(100%,13rem); gap: .18rem .2rem;
   justify-items: center;
 }
 .downloads .gdbutton {
   box-sizing: border-box; width: 100%;
-  min-height: 0; height: 2em;
-  font-size: 1rem; line-height: 1;
-  padding: .18em .25em; --gdbuttonrim: .55em;
+  flex-direction: column; height: 1.92rem;
+  min-height: 0; padding: .05rem .12rem;
+  font-size: .9rem; --gdbuttonrim: .43rem;
 }
-.downloads .half { width: 50%; font-size: .5rem; }
-.downloads .gdgold { font-size: inherit; white-space: nowrap; }
-.banner footer { display: flex; gap: .7rem; }
+.downloads .gdgold { font-size: inherit; line-height: 1; }
+.downloads .gdgold:last-child { font-size: .67rem; }
+.banner footer {
+  position: absolute; bottom: .24rem;
+  display: flex; gap: .7rem;
+  opacity: .5; line-height: 1;
+}
 .banner footer a { font: .72rem aller,sans-serif; color: #fff; }
