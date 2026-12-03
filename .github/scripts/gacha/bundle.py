@@ -23,6 +23,8 @@ from PIL import Image, ImageOps
 
 
 thumbnailbudget = 75_000_000
+thumbbits = 4
+levelbits = 3
 profiles = ((224, 62), (192, 52), (160, 46), (128, 40), (96, 35))
 thumbhost = "levelthumbs.prevter.me"
 previewhosts = {
@@ -37,7 +39,10 @@ previewhosts = {
     "impossiblelevels.com",
     "pemonlist.com",
 }
-generatedpath = re.compile(r"(?:cards-[0-9a-f]{2}-[0-9a-f]{20}\.json|thumbs-[0-9a-f]{2}-[0-9a-f]{20}\.bin)\.gz")
+generatedpath = re.compile(
+    r"(?:cards-[0-9a-f]{2}-[0-9a-f]{20}\.json|thumbs-[0-9a-f]{2}-[0-9a-f]{20}\.bin"
+    r"|(?:levels|thumbs)/[0-9a-f]{2}-[0-9a-f]{20})\.gz"
+)
 maxsourcebytes = 3_000_000
 maxsourcepixels = 10_000_000
 day = 86_400
@@ -70,11 +75,11 @@ def write(path, value):
     pending.replace(path)
 
 
-def bucket(key):
+def bucket(key, bits=8):
     value = 2166136261
     for byte in key.encode("utf-8"):
         value = ((value ^ byte) * 16777619) & 0xffffffff
-    return value >> 24
+    return value >> (32 - bits)
 
 
 def digest(value):
@@ -86,8 +91,11 @@ def digest(value):
 
 def previousimages(output, manifest):
     for entry in manifest.get("thumbs", []):
-        path = output / entry["path"]
-        if not generatedpath.fullmatch(path.name) or path.parent != output or not path.is_file():
+        name = entry["path"]
+        if not generatedpath.fullmatch(name):
+            continue
+        path = output / name
+        if not path.is_file():
             continue
         data = path.read_bytes()
         if len(data) != entry["bytes"] or digest(data)[:20] != path.name.split("-")[-1].split(".")[0]:
@@ -96,6 +104,16 @@ def previousimages(output, manifest):
         start = 4 + struct.unpack_from("<I", raw)[0]
         for key, (offset, length) in json.loads(raw[4:start]).items():
             yield key, raw[start + offset:start + offset + length]
+
+
+def repackedimages(cards, output, previous):
+    if not previous:
+        raise ValueError("repacking requires an existing manifest")
+    profile = tuple(previous["thumbprofile"])
+    images = {key: (data, profile) for key, data in previousimages(output, previous)}
+    if len(images) != previous["counts"]["thumbs"]:
+        raise ValueError("the previous thumbnail bundle is incomplete")
+    return {card["key"]: images[card["key"]] for card in cards if card["key"] in images}
 
 
 def previewallowed(url):
@@ -318,9 +336,9 @@ def collectimages(cards, output, previous, cache, limit, skipfetch, workers, per
 #//////////////////////////////////////////////////////////////////////#
 
 
-def chunk(prefix, number, extension, data):
+def chunk(folder, number, data):
     compressed = gzipped(data)
-    path = f"{prefix}-{number:02x}-{digest(compressed)[:20]}.{extension}.gz"
+    path = f"{folder}/{number:02x}-{digest(compressed)[:20]}.gz"
     return {"path": path, "bytes": len(compressed)}, compressed
 
 
@@ -328,15 +346,15 @@ def cardchunks(cards):
     groups = {}
     for card in cards:
         public = {key: value for key, value in card.items() if key != "preview"}
-        groups.setdefault(bucket(card["key"]) >> 3, []).append(public)
-    return [chunk("cards", number, "json", jsonbytes(group)) for number, group in sorted(groups.items())]
+        groups.setdefault(bucket(card["key"], levelbits), []).append(public)
+    return [chunk("levels", number, jsonbytes(group)) for number, group in sorted(groups.items())]
 
 
 def thumbchunks(images, profile):
     groups = {}
     for key, (original, originalprofile) in sorted(images.items()):
         data = original if originalprofile[0] <= profile[0] else imagebytes(original, profile)
-        groups.setdefault(bucket(key), []).append((key, data))
+        groups.setdefault(bucket(key, thumbbits), []).append((key, data))
 
     chunks = []
     for number, group in sorted(groups.items()):
@@ -350,7 +368,7 @@ def thumbchunks(images, profile):
                 payload.extend(data)
             index[key] = offsets[signature]
         header = jsonbytes(index)
-        entry, compressed = chunk("thumbs", number, "bin", struct.pack("<I", len(header)) + header + payload)
+        entry, compressed = chunk("thumbs", number, struct.pack("<I", len(header)) + header + payload)
         chunks.append(({**entry, "bucket": f"{number:02x}"}, compressed))
     return chunks
 
@@ -365,26 +383,29 @@ def prunechunks(output, cache, current, previous, retain):
     active = chunkpaths(current)
     old = chunkpaths(previous)
     keep = (old if current != previous else retired) - active if retain else set()
+    keep = {name for name in keep if name.startswith(("levels/", "thumbs/"))}
     for name in (old | retired) - active - keep:
         if not generatedpath.fullmatch(name):
             continue
         obsolete = output / name
         if os.name == "nt" and obsolete.is_file():
-            archived = cache / "retired"
-            archived.mkdir(parents=True, exist_ok=True)
-            obsolete.replace(archived / name)
+            archived = cache / "retired" / name
+            archived.parent.mkdir(parents=True, exist_ok=True)
+            obsolete.replace(archived)
         else:
             obsolete.unlink(missing_ok=True)
     if retain or tracking.exists():
         write(tracking, jsonbytes(sorted(keep)))
 
 
-def bundle(catalog, output, cache, limit, skipfetch, workers, persecond, prune, retain=False):
+def bundle(catalog, output, cache, limit, skipfetch, workers, persecond, prune, retain=False, repack=False):
     previous = readjson(output / "manifest.json", {})
     cards = sorted(catalog["cards"], key=lambda card: card["key"])
     if not cards or len({card["key"] for card in cards}) != len(cards):
         raise ValueError("catalog needs unique card keys")
-    images = collectimages(cards, output, previous, cache, limit, skipfetch, workers, persecond)
+    images = repackedimages(cards, output, previous) if repack else collectimages(
+        cards, output, previous, cache, limit, skipfetch, workers, persecond
+    )
     data = cardchunks(cards)
     oldprofile = tuple(previous.get("thumbprofile", profiles[0]))
     start = profiles.index(oldprofile) if oldprofile in profiles else 0
@@ -404,6 +425,7 @@ def bundle(catalog, output, cache, limit, skipfetch, workers, persecond, prune, 
         "packs": catalog["packs"],
         "counts": {"cards": len(cards), "thumbs": len(images)},
         "thumbprofile": list(profile),
+        "thumbbits": thumbbits,
     }
     for entry, value in data + thumbs:
         write(output / entry["path"], value)
@@ -424,6 +446,7 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--skip-fetch", action="store_true")
+    parser.add_argument("--repack", action="store_true", help="reuse thumbnails from the current bundle offline")
     parser.add_argument("--prune", action="store_true")
     parser.add_argument("--retain-previous", action="store_true")
     parser.add_argument("--workers", type=int, default=8)
@@ -433,10 +456,12 @@ def main():
         parser.error("workers and rate must be positive")
     if args.limit is not None and args.limit < 0:
         parser.error("limit must be nonnegative")
+    if args.repack and args.limit is not None:
+        parser.error("--repack cannot be used with --limit")
     if args.retain_previous and not args.prune:
         parser.error("--retain-previous requires --prune")
     bundle(readjson(args.catalog, {}), args.output, args.cache, args.limit, args.skip_fetch,
-           args.workers, args.requests_per_second, args.prune, args.retain_previous)
+           args.workers, args.requests_per_second, args.prune, args.retain_previous, args.repack)
 
 
 if __name__ == "__main__":
