@@ -154,6 +154,8 @@
     "slug": "tower-descent",
     "name": "tower descent",
     "files": [
+      "24-small",
+      "20-small",
       "15-small"
     ],
     "creator": "pocke"
