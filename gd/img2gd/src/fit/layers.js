@@ -22,9 +22,11 @@ function layerpalette(data, width, large) {
     }
     if (flat) bin.flat += 1;
   }
-  if (!clear || opaque < 16 || !large && translucent > opaque * 0.035) return null;
+  if (opaque < 16 || !large && translucent > opaque * 0.035) return null;
   const colors = [];
   const ranked = [...bins.values()].sort((a, b) => b.flat * 6 + b.count - a.flat * 6 - a.count);
+  if (!clear && (opaque < data.length / 4 * 0.96
+    || ranked.slice(0,4).reduce((sum, bin) => sum + bin.flat, 0) < opaque * 0.38)) return null;
   for (const bin of ranked) {
     if (bin.count < Math.max(3, opaque * (large ? 0.0008 : 0.0025))
       || bin.flat < opaque * 0.0005 && bin.count < opaque * 0.012) continue;
@@ -205,7 +207,7 @@ function contourlayerobjects(layer, tolerance, scalex, scaley) {
   return vertices <= 64 && holes.length <= 3 ? transparentstrips(outlines, [...color, 255]) : null;
 }
 
-async function fitlayeredcontours(limit, revision, collect) {
+async function fitlayeredcontours(limit, revision, collect, separation = 32) {
   const originalwidth = sourceimage.naturalWidth, originalheight = sourceimage.naturalHeight;
   if (!originalwidth || !originalheight) return null;
   const large = Math.max(originalwidth, originalheight) > 200 || originalwidth * originalheight > 30000;
@@ -217,8 +219,16 @@ async function fitlayeredcontours(limit, revision, collect) {
   canvas.width = width; canvas.height = height;
   const context = canvas.getContext("2d", {willReadFrequently: true});
   context.drawImage(sourceimage, 0, 0, width, height);
-  const colors = layerpalette(context.getImageData(0, 0, width, height).data, width, large);
+  let colors = layerpalette(context.getImageData(0, 0, width, height).data, width, large);
   if (!colors) return null;
+  if (separation > 32) {
+    const distinct = [];
+    for (const color of colors) {
+      if (distinct.every(other => Math.hypot(...other.map((v, i) => v - color[i])) >= separation)) distinct.push(color);
+    }
+    if (colors.length === distinct.length) return null;
+    colors = distinct;
+  }
   const sampling = large ? 1 : width * height <= 16000 ? 3 : 2;
   canvas.width = width * sampling; canvas.height = height * sampling;
   context.imageSmoothingEnabled = true;
@@ -263,7 +273,52 @@ async function fitlayeredcontours(limit, revision, collect) {
   return null;
 }
 
+function shadecontours(objects) {
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 480 / Math.max(sourceimage.naturalWidth, sourceimage.naturalHeight));
+  canvas.width = Math.max(1, Math.round(sourceimage.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceimage.naturalHeight * scale));
+  const context = canvas.getContext("2d", {willReadFrequently:true});
+  context.drawImage(sourceimage, 0, 0, canvas.width, canvas.height);
+  const source = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const indices = new Map();
+  const masks = objects.map((object, index) => {
+    const tag = Math.imul(index + 1, 0x9e3779) & 0xffffff;
+    indices.set(tag, index);
+    return {...object, red:tag >> 16, green:tag >> 8 & 255, blue:tag & 255};
+  });
+  previewrenderer.renderpreview(context, masks, canvas.width / target.width, canvas.height / target.height,
+    spriteatlasimages, spriteatlasdimensions);
+  const labels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const sums = objects.map(() => [0, 0, 0, 0]);
+  for (let i = 0; i < source.length; i += 4) {
+    if (labels[i + 3] !== 255 || source[i + 3] < 245) continue;
+    const index = indices.get(labels[i] << 16 | labels[i + 1] << 8 | labels[i + 2]);
+    if (index === undefined) continue;
+    const object = objects[index];
+    if (Math.max(Math.abs(source[i] - object.red), Math.abs(source[i + 1] - object.green),
+      Math.abs(source[i + 2] - object.blue)) > 55) continue;
+    const sum = sums[index];
+    for (let c = 0; c < 3; c++) sum[c] += source[i + c];
+    sum[3]++;
+  }
+  const steps = Number(colourslider.value);
+  return objects.map((object, index) => {
+    const sum = sums[index];
+    if (sum[3] < 4) return object;
+    const [red, green, blue] = sum.slice(0, 3).map(value => quantize(Math.round(value / sum[3]), steps));
+    return {...object, red, green, blue};
+  });
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 async function finishlayers(objects, budget, revision) {
+  if (objects && detailfit()) {
+    const shaded = shadecontours(objects);
+    if (scorevariant(shaded) < scorevariant(objects)) objects = shaded;
+  }
   if (!objects || budget + visibilitycost < 350 || objects.length >= budget) return objects;
   const analysis = transparentsource();
   const detailed = await fitglowunderlay(objects, analysis, budget, revision);

@@ -32,7 +32,7 @@ function showfitprogress(revision, objects = plan) {
   nextlivepreview = performance.now() + 1000;
   if (!fitbest) rememberfit(objects, false);
   drawresult(objects);
-  if (sourceisopaque() && objects.length >= objectlimit() * 0.55) keepcontender("preview", objects);
+  if (objects.length >= objectlimit() * 0.55) keepcontender("preview", objects);
   updatestat(tilecount, objects.length.toLocaleString());
 }
 
@@ -192,7 +192,16 @@ async function startfit() {
       if (revision !== fitrevision) return;
       rememberfit(plan);
       const layerbudget = limit - visibilitycost;
-      let layers = !sourceisopaque() && await fitlayeredcontours(layerbudget, revision);
+      let layers = (!sourceisopaque() || detailfit()) && await fitlayeredcontours(layerbudget, revision);
+      if (layers && detailfit()) {
+        keepcontender("palette contours", layers);
+        const distinct = await fitlayeredcontours(layerbudget, revision, null, 60);
+        if (revision !== fitrevision) return;
+        if (distinct) {
+          keepcontender("separated contours", distinct);
+          if (scorevariant(distinct) < scorevariant(layers)) layers = distinct;
+        }
+      }
       if (revision !== fitrevision) return;
       layers = await finishlayers(layers, layerbudget, revision);
       if (revision !== fitrevision) return;
@@ -204,10 +213,10 @@ async function startfit() {
       }
       keepcontender("finished");
       fitinkbands(limit);
-      if (sourceisopaque() && contenders.size) usevariant(rankedcontenders()[0]);
+      if (contenders.size) usevariant(rankedcontenders()[0]);
       if (!await finishcrop(revision, limit)) return;
       if (!await spendfitbudget(limit, revision)) return;
-      if (sourceisopaque() && detailfit()) {
+      if (detailfit()) {
         keepcontender("finished");
         const best = rankedcontenders()[0];
         if (best) usevariant(best);

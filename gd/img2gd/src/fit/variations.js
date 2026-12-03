@@ -67,7 +67,9 @@ function storevariant() {
   const raw = buildsource();
   if (variants.length && raw.objects > objectlimit()) return;
   if (variants.some(item => item.raw === raw.raw)) return;
-  variants.push({...variantstate(), raw:raw.raw});
+  const score = scorevariant(plan);
+  if (variants.length && score > variants[0].score * 1.12 + 0.15) return;
+  variants.push({...variantstate(), raw:raw.raw, score});
 }
 
 function showvariants() {
@@ -157,12 +159,17 @@ variantmore.addEventListener("click", async () => {
     contenders.clear();
     const budget = Math.max(0,limit - visibilitycost);
     const layers = [];
-    if (!sourceisopaque() && !variantseed) {
+    if ((!sourceisopaque() || detailfit()) && !variantseed) {
       await fitlayeredcontours(budget, revision, objects => {
         layers.push(objects);
         return layers.length < 4;
       });
+      if (layers.length && detailfit()) {
+        const distinct = await fitlayeredcontours(budget, revision, null, 60);
+        if (distinct) layers.push(distinct);
+      }
       for (const [index,objects] of layers.entries()) {
+        keepcontender("raw contours " + index, objects);
         const detailed = await finishlayers(objects, budget, revision);
         if (revision !== fitrevision) return;
         if (!detailed?.length) continue;
