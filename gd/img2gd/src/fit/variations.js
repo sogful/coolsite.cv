@@ -208,7 +208,8 @@ variantmore.addEventListener("click", async () => {
       keepcontender("finished " + seed);
     }
     if (revision !== fitrevision) return;
-    fitinkbands(limit);
+    await fitinkbands(limit, revision);
+    if (revision !== fitrevision) return;
     for (const item of rankedcontenders()) {
       if (variants.length >= targetcount) break;
       usevariant(item);

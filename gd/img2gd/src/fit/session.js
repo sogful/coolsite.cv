@@ -212,7 +212,8 @@ async function startfit() {
         rememberfit(plan);
       }
       keepcontender("finished");
-      fitinkbands(limit);
+      await fitinkbands(limit, revision);
+      if (revision !== fitrevision) return;
       if (contenders.size) usevariant(rankedcontenders()[0]);
       if (!await finishcrop(revision, limit)) return;
       if (!await spendfitbudget(limit, revision)) return;
