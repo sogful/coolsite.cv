@@ -56,7 +56,10 @@
   {
     "slug": "shukketsu",
     "name": "Shukketsu",
-    "files": [],
+    "files": [
+      "20-small",
+      "15-small"
+    ],
     "creator": "MadisonYuko"
   },
   {
