@@ -163,8 +163,17 @@
   {
     "slug": "yoy-did",
     "name": "yoy did",
-    "files": [],
-    "submitter": "internetprsn1"
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
+    "submitter": "internetprsn1",
+    "creator": "tjw7963",
+    "macro": true
   },
   {
     "slug": "final-destination-1",
