@@ -212,13 +212,13 @@ async function startfit() {
         rememberfit(plan);
       }
       keepcontender("finished");
-      await fitinkbands(limit, revision);
-      if (revision !== fitrevision) return;
       if (contenders.size) usevariant(rankedcontenders()[0]);
       if (!await finishcrop(revision, limit)) return;
       if (!await spendfitbudget(limit, revision)) return;
       if (detailfit()) {
         keepcontender("finished");
+        await fitinkbands(limit, revision);
+        if (revision !== fitrevision) return;
         const best = rankedcontenders()[0];
         if (best) usevariant(best);
       }
