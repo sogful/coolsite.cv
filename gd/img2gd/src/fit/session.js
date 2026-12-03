@@ -32,6 +32,7 @@ function showfitprogress(revision, objects = plan) {
   nextlivepreview = performance.now() + 1000;
   if (!fitbest) rememberfit(objects, false);
   drawresult(objects);
+  if (sourceisopaque() && objects.length >= objectlimit() * 0.55) keepcontender("preview", objects);
   updatestat(tilecount, objects.length.toLocaleString());
 }
 
@@ -206,8 +207,15 @@ async function startfit() {
         underlaycount = 0;
         rememberfit(plan);
       }
+      keepcontender("finished");
+      if (sourceisopaque() && contenders.size) usevariant(rankedcontenders()[0]);
       if (!await finishcrop(revision, limit)) return;
       if (!await spendfitbudget(limit, revision)) return;
+      if (sourceisopaque() && detailfit()) {
+        keepcontender("finished");
+        const best = rankedcontenders()[0];
+        if (best) usevariant(best);
+      }
     }
     if (revision === fitrevision) await publishfit(revision);
   } catch (error) {

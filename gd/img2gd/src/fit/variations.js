@@ -3,6 +3,8 @@ const variantchoice = document.querySelector(".variantchoice");
 const variantselect = document.querySelector(".variantselect");
 const variantmore = document.querySelector(".variantmore");
 const variants = [];
+const contenders = new Map();
+let scoringview;
 let variantbuilding = false;
 let variantindex = 0;
 let variantseed = 0;
@@ -11,6 +13,8 @@ let variantpublish;
 function clearvariants() {
   clearTimeout(variantpublish);
   variants.length = 0;
+  contenders.clear();
+  scoringview = null;
   variantindex = variantseed = 0;
   variantbuilding = false;
   variantcontrols.hidden = true;
@@ -24,6 +28,38 @@ function variantstate(objects = plan) {
 function usevariant(item) {
   ({target, imageopaque, regionfitactive, targetpixels, underlaycount, underlaymessage, fitpoolname} = item);
   plan = item.objects;
+}
+
+function scorevariant(objects) {
+  if (!scoringview) {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 320 / Math.max(sourceimage.naturalWidth, sourceimage.naturalHeight));
+    canvas.width = Math.max(1, Math.round(sourceimage.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(sourceimage.naturalHeight * scale));
+    const context = canvas.getContext("2d", {willReadFrequently:true});
+    context.imageSmoothingQuality = "high";
+    context.drawImage(sourceimage, 0, 0, canvas.width, canvas.height);
+    const source = transparentpremultiply(context.getImageData(0, 0, canvas.width, canvas.height).data);
+    scoringview = {canvas, context, source, features:contourfeatures(source, canvas.width)};
+  }
+  const {canvas, context, source, features} = scoringview;
+  drawresult(objects, canvas, true);
+  const actual = transparentpremultiply(context.getImageData(0, 0, canvas.width, canvas.height).data);
+  return contourplanerror(source, actual, canvas.width, features).score;
+}
+
+function keepcontender(family, objects = plan) {
+  if (!objects.length || !detailfit() || legacyactive || pixelartactive) return;
+  if (objects.length + opacitycost(objects) + Number(visibilityrequired(objects)) * visibilitycost > objectlimit()) return;
+  if (croptoggle.checked && !croptoggle.disabled && objects.some(object => !cropvalid(object))) return;
+  const score = scorevariant(objects);
+  if (score < (contenders.get(family)?.score ?? Infinity)) {
+    contenders.set(family, {...variantstate(objects), score});
+  }
+}
+
+function rankedcontenders() {
+  return [...contenders.values()].sort((a,b) => a.score - b.score);
 }
 
 function storevariant() {
@@ -47,6 +83,13 @@ function showvariants() {
 function openvariants() {
   if (legacyactive || pixelartactive || !plan.length) return;
   storevariant();
+  const original = variants[0];
+  for (const item of rankedcontenders()) {
+    if (variants.length >= 6) break;
+    usevariant(item);
+    storevariant();
+  }
+  usevariant(original);
   variantcontrols.hidden = false;
   showvariants();
 }

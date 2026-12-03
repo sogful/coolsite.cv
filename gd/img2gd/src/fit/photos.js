@@ -97,6 +97,7 @@ function comparephotobase(proposal, revision) {
     const helpers = opacitycost(projected) + (visibilityrequired(projected) ? visibilitycost : 0);
     if (projected.length + helpers > proposal.limit) return null;
     plan = projected;
+    keepcontender(objects === proposal.wide ? "wide paint" : "paint");
     drawresult();
     const color = measurepreviewerror();
     const pixels = contourpixels(resultcanvas, width, height);

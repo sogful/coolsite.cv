@@ -31,9 +31,9 @@ function contourfeatures(pixels, width) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function contourplanerror(source, rendered, width) {
+function contourplanerror(source, rendered, width, expected = contourfeatures(source, width)) {
   const size = source.length / 4, height = size / width;
-  const expected = contourfeatures(source, width), actual = contourfeatures(rendered, width);
+  const actual = contourfeatures(rendered, width);
   const detectedink = new Float32Array(size), detectededge = new Float32Array(size);
   let ink = 0, drawnink = 0, edges = 0, matchedink = 0, matchededge = 0;
   let color = 0, clear = 0, leakage = 0;

@@ -42,6 +42,7 @@ async function runfitsearch(limit, trials, revision) {
   const detailed = detailfit();
   const maxseedsearch = maximumfit() && limit > 0;
   let best = capturefit(detailed ? measurefittedpreview() : measuretargeterror());
+  keepcontender("textures");
   try {
     if (maxseedsearch) {
       const offsets = Number(seedsearchselect.value) >= 6 ? [1, 17, 64, 65, 81] : [1, 17];
@@ -52,6 +53,7 @@ async function runfitsearch(limit, trials, revision) {
         if (!await fitadaptive(limit, trials, revision, offset)) return false;
         searchcount += 1;
         const score = measurefittedpreview();
+        keepcontender("seed " + offset);
         if (score < best.score) {
           seedretryoffset = offset;
           best = capturefit(score);
@@ -92,6 +94,7 @@ async function runfitsearch(limit, trials, revision) {
         if (!await fitadaptive(limit, Math.min(96, trials), revision)) return false;
         searchcount += 1;
         const score = measurefittedpreview();
+        keepcontender("pool " + index);
         if (score < best.score) {
           seedretryoffset = 0;
           best = capturefit(score);
@@ -105,6 +108,7 @@ async function runfitsearch(limit, trials, revision) {
       await refinelayercolors(revision);
       if (revision !== fitrevision) return false;
       rememberfit(plan);
+      keepcontender("colors");
       if (revision === fitrevision && imageopaque && plan.length >= 128) {
         statuscopy.textContent = "Refining contours...";
         if (await refinephotocontours(revision, 0.4) && revision === fitrevision) {
@@ -458,6 +462,7 @@ async function refinephotocontours(revision, fraction = 0.4) {
   let accepted = false;
   try {
     plan = proposal;
+    keepcontender("contours " + fraction);
     accepted = measurefittedpreview() < before && contouredgeerror(source, contourpixels(resultcanvas, width, height), width, height) < edge;
   } finally {
     if (!accepted) {plan = original; drawresult();}
