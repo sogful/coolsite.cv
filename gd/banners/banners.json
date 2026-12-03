@@ -177,12 +177,21 @@
   },
   {
     "slug": "final-destination-1",
-    "name": "final destination",
-    "files": [],
+    "name": "Final Destination",
+    "files": [
+      "24",
+      "20",
+      "15",
+      "24-small",
+      "20-small",
+      "15-small"
+    ],
     "folder": "final-destination",
     "prefix": "1-",
     "cut": "91.64–100%",
-    "submitter": "azy61b"
+    "submitter": "azy61b",
+    "creator": "IcEDCave",
+    "macro": true
   },
   {
     "slug": "final-destination-2",
