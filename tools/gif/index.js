@@ -75,6 +75,7 @@ window.addEventListener("pageshow", event=>{
 
 videofile.addEventListener("change", ()=>{
     const file = videofile.files[0];
+
     filesize.textContent = file ? ` (${formatbytes(file.size)})` : "";
     inputworker?.terminate();
     inputworker = null;
@@ -94,6 +95,7 @@ videofile.addEventListener("change", ()=>{
     showvideo();
     updateestimate();
     status.textContent = "";
+
     if (!file) return;
     if (/\.(mkv|webm)$/i.test(file.name) || /matroska|webm/i.test(file.type)) {
         status.textContent = "preparing video preview";
@@ -262,7 +264,7 @@ async function generatevariations(settings, signal){
                 index++;
             }
         }
-        setprogress(100, "variations complete", `${completed} of 6 GIFs created in ${formattime(performance.now() - conversionstarted)}.`);
+        setprogress(100, "variations complete", `${completed} of 6 gifs created in ${formattime(performance.now() - conversionstarted)}.`);
         status.textContent = completed ? "done" : "no variations could be created";
     } finally {
         converter.close();
@@ -823,7 +825,7 @@ function showoutput(file, settings){
     const image = document.createElement("img");
     image.className = "previewmedia gifpreview";
     image.src = outputurl;
-    image.alt = "GIF preview";
+    image.alt = "gif preview";
     videostage.querySelector(".gifpreview")?.remove();
     const adjustments = [...videostage.children];
     for (const element of adjustments) element.hidden = true;
@@ -833,7 +835,7 @@ function showoutput(file, settings){
     link.className = "btn";
     link.href = outputurl;
     link.download = "out.gif";
-    link.textContent = "download GIF";
+    link.textContent = "download gif";
     const adjust = document.createElement("button");
     adjust.className = "btn";
     adjust.type = "button";
@@ -861,7 +863,7 @@ function showfailure(error, settings, failedstage){
 
 function friendlyerror(error, settings){
     const message = error.message || String(error);
-    if (/unreachable/i.test(message)) return `the GIF encoder ran out of working memory. ${memorymessage(settings, estimateframememory(settings))}`;
+    if (/unreachable/i.test(message)) return `the gif encoder ran out of working memory. ${memorymessage(settings, estimateframememory(settings))}`;
     return message;
 }
 
@@ -878,7 +880,7 @@ function setprogress(percent, title, detail){
 
 function progresssettings(settings){
     const framecount = Math.max(2, Math.round(settings.duration * settings.fps));
-    const automatic = settings.automatic.length ? ` Automatic values: ${settings.automatic.join(", ")}.` : "";
+    const automatic = settings.automatic.length ? ` automatic values: ${settings.automatic.join(", ")}.` : "";
     return `${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps.${automatic}`;
 }
 

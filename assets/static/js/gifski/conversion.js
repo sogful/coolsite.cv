@@ -87,18 +87,18 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                     ? Math.max(settings.duration, Math.ceil(framecount * 100 / settings.fps) / 100)
                     : settings.duration;
                 const output = joingifs(ordered, {...settings, duration});
-                if (settings.autolimit && output.size >= settings.limit) throw new Error("the GIF exceeds the selected size limit");
+                if (settings.autolimit && output.size >= settings.limit) throw new Error("the gif exceeds the selected size limit");
                 if (target && settings.limit - output.size > 100000 && cached.length) {
                     const batch = cached.shift();
                     const budget = batch.bytes + target - output.size;
                     const item = pool[0];
                     item.busy = true;
                     item.upgrade = batch;
-                    onprogress(98, "improving GIF quality", `${completed}/${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps`);
+                    onprogress(98, "improving gif quality", `${completed}/${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps`);
                     item.worker.postMessage({...batch, width: settings.width, height: settings.height, fps: settings.fps, sticker: settings.sticker, adaptive: settings.adaptive, budget, upgrade: true}, [batch.frames]);
                     return;
                 }
-                onprogress(99, "checking GIF", `${completed}/${framecount} frames`);
+                onprogress(99, "checking gif", `${completed}/${framecount} frames`);
                 finish(null, output);
             } catch (error) {finish(error);}
         };
@@ -108,7 +108,7 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
             if (reply.error) return finish(new Error(reply.error));
             if (reply.type === "frames") {
                 queue.push(reply);
-                if (!completed) onprogress(0, "encoding GIF", `0/${framecount} frames`);
+                if (!completed) onprogress(0, "encoding gif", `0/${framecount} frames`);
             }
             if (reply.type === "decoded") decoded = true;
             next();
@@ -178,7 +178,7 @@ export function convertvideo(file, settings, onprogress, signal, session = null)
                     }
                     colors = reply.colors || colors;
                     item.busy = false;
-                    onprogress(Math.min(98, Math.round(completed / framecount * 98)), "encoding GIF", `${completed}/${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps`);
+                    onprogress(Math.min(98, Math.round(completed / framecount * 98)), "encoding gif", `${completed}/${framecount} frames - ${settings.width}x${settings.height} - ${settings.fps}fps`);
                     if (!reply.upgrade) decoder.postMessage({type: "acknowledge"});
                     next();
                 } catch (error) {finish(error);}
