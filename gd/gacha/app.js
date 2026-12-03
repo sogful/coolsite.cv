@@ -18,10 +18,12 @@ const pooltitles = [
   ["epic", "epic levels"], ["legendary", "legendary levels"], ["mythic", "mythic levels"]
 ]
 const custompacks = new Map(pooltitles)
+const primary = new Map([["all", "all levels"], ["difficulty", "difficulties"], ["rating", "rating types"], ["lists", "level lists"]])
 const pools = new Map()
 const metadata = new Map()
 const currentkeys = new Set()
-const categories = {packs: "all", collection: "all"}
+const groups = new Map()
+const categories = {packs: {group: "all", pack: "all"}, collection: {group: "all", pack: "all"}}
 let database
 let collection = new Map()
 let data
@@ -55,6 +57,17 @@ function sprite(name, classname) {
   return image
 }
 
+function listicon(id) {
+  const family = {
+    arepl: "aredl", "future-demons": "global-demonlist", "platformer-ladder": "demon-ladder"
+  }[id] ?? (id.startsWith("nine-circles-") ? "nine-circles" : id)
+  return sprite("lists/" + family, "listicon")
+}
+
+function packlabel(id, label) {
+  return custompacks.has(id) ? [label] : [listicon(id), label]
+}
+
 function gold(label, value) {
   if (label.dataset.text === value) return
   if (window.setgoldtext) window.setgoldtext(label, value)
@@ -70,27 +83,39 @@ function renderprogress() {
   if (!progressinfo) return
   const {text, value, total} = progressinfo
   const track = select("gachaprogress")
-  track.hidden = !total
+  track.classList.toggle("working", !total)
   gold(select("loadstatus").querySelector("gold"), text)
-  if (!total) return
+  if (!total) {
+    track.removeAttribute("aria-valuenow")
+    track.setAttribute("aria-valuetext", text)
+    return
+  }
 
   const downloaded = select("loadedsize")
   const filesize = select("totalsize")
   downloaded.textContent = size(value)
   filesize.textContent = size(total)
   const fraction = Math.min(1, value / total)
+  const percent = Math.round(fraction * 100)
   const width = track.clientWidth
   const left = Math.max(0, Math.min(width - downloaded.offsetWidth, width * fraction - downloaded.offsetWidth / 2))
-  const gap = width - left - downloaded.offsetWidth - filesize.offsetWidth
-  track.style.setProperty("--gdprogress", fraction * 100 + "%")
+  const fill = percent >= 98 ? 1 : fraction
+  track.style.setProperty("--gdprogress", fill * 100 + "%")
   track.style.setProperty("--downloadpin", left + "px")
-  track.style.setProperty("--totalopacity", String(Math.min(1, Math.max(0, gap / 22))))
-  track.setAttribute("aria-valuenow", String(Math.round(fraction * 100)))
+  track.style.setProperty("--totalopacity", String(Math.min(1, Math.max(0, (fraction - .62) / .28))))
+  track.setAttribute("aria-valuenow", String(percent))
   track.setAttribute("aria-valuetext", text + " " + size(value) + " of " + size(total))
 }
 
 function message(text, value = 0, total = 0) {
+  const phasechanged = progressinfo?.text !== text
+  const reachedend = total && value / total >= .975 && progressinfo?.value / total < .975
   progressinfo = {text, value, total}
+  if (phasechanged || reachedend) {
+    if (progressframe != null) cancelAnimationFrame(progressframe)
+    renderprogress()
+    return
+  }
   if (progressframe == null) progressframe = requestAnimationFrame(renderprogress)
 }
 
@@ -125,6 +150,7 @@ async function refresh() {
 
 function setloading(value) {
   loading = value
+  select("gachacenter").classList.toggle("isloading", value)
   select("loader").hidden = !value
   select("game").hidden = value
   select("openrefresh").disabled = value || opening
@@ -141,8 +167,11 @@ async function start() {
   setloading(true)
   try {
     data = await catalog(message)
+    message("opening your collection")
     database ??= await opencollection()
+    message("restoring your collection")
     collection = await readcollection(database)
+    message("preparing packs")
     installpacks()
     setloading(false)
     connection()
@@ -187,6 +216,8 @@ function installpacks() {
   pools.clear()
   metadata.clear()
   currentkeys.clear()
+  groups.clear()
+  for (const id of primary.keys()) groups.set(id, [])
   for (const [id, name] of pooltitles) {
     pools.set(id, [])
     metadata.set(id, name)
@@ -209,26 +240,16 @@ function installpacks() {
     }
   }
 
-  const control = select("categoryselect")
-  const groups = new Map()
-  const packmap = new Map(data.manifest.packs.map(pack => [pack.id, pack]))
-  control.replaceChildren()
   for (const [id, deck] of pools) {
     if (id !== "all" && deck.length < 50) continue
-    const pack = packmap.get(id)
-    const label = custompacks.has(id) ? "difficulty and rating" : pack?.group ?? "list packs"
-    if (!groups.has(label)) {
-      const group = node("optgroup")
-      group.label = label
-      groups.set(label, group)
-      control.append(group)
-    }
-    const option = node("option", "", metadata.get(id))
-    option.value = id
-    groups.get(label).append(option)
+    const group = id === "all" ? "all" :
+      id.startsWith("difficulty-") || id === "demons" || id === "platformer" ? "difficulty" :
+      custompacks.has(id) ? "rating" : "lists"
+    groups.get(group).push(id)
   }
-  for (const view of Object.keys(categories)) {
-    if (!Array.from(control.options).some(option => option.value === categories[view])) categories[view] = "all"
+  for (const state of Object.values(categories)) {
+    if (!groups.get(state.group).length) state.group = "all"
+    if (!groups.get(state.group).includes(state.pack)) state.pack = groups.get(state.group)[0]
   }
   select("catalogcount").textContent = format.format(data.cards.length) + " cards"
   redraw()
@@ -237,6 +258,7 @@ function installpacks() {
 function changeview(next) {
   if (next === mode) return
   mode = next
+  closepicker()
   index = 0
   select("viewpacks").setAttribute("aria-pressed", String(mode === "packs"))
   select("viewcollection").setAttribute("aria-pressed", String(mode === "collection"))
@@ -245,17 +267,54 @@ function changeview(next) {
   redraw()
 }
 
-function changecategory() {
-  categories[mode] = select("categoryselect").value
+function changepack(pack) {
+  categories[mode].pack = pack
   index = 0
   if (mode === "packs") draws = []
+  closepicker()
   redraw()
 }
 
 function stepcategory(amount) {
-  const control = select("categoryselect")
-  control.selectedIndex = (control.selectedIndex + amount + control.options.length) % control.options.length
-  changecategory()
+  const ids = [...groups.keys()].filter(id => groups.get(id).length)
+  const selection = categories[mode]
+  const group = ids[(ids.indexOf(selection.group) + amount + ids.length) % ids.length]
+  selection.group = group
+  changepack(groups.get(group)[0])
+}
+
+function closepicker(restore = false) {
+  select("categorymenu").hidden = true
+  select("categoryselect").setAttribute("aria-expanded", "false")
+  if (restore) select("categoryselect").focus()
+}
+
+function showpicker() {
+  const menu = select("categorymenu")
+  if (!menu.hidden) return closepicker()
+  menu.hidden = false
+  select("categoryselect").setAttribute("aria-expanded", "true")
+  menu.querySelector('[aria-pressed="true"]')?.focus()
+}
+
+function renderpicker() {
+  const {group, pack} = categories[mode]
+  const choices = groups.get(group)
+  const menu = select("categorymenu")
+  gold(select("categoryname").querySelector("gold"), primary.get(group))
+  select("packpicker").hidden = group === "all"
+  select("chosenpack").replaceChildren(...packlabel(pack, metadata.get(pack)))
+  menu.replaceChildren(...choices.map(id => {
+    const button = node("button", "packchoice")
+    button.type = "button"
+    button.setAttribute("aria-pressed", String(id === pack))
+    button.append(...packlabel(id, metadata.get(id)))
+    button.addEventListener("click", () => {
+      changepack(id)
+      select("categoryselect").focus()
+    })
+    return button
+  }))
 }
 
 function stepcard(amount) {
@@ -335,7 +394,17 @@ function showcard() {
     display.replaceChildren(node("p", "emptycollection", "no matching cards"))
     position.textContent = ""
   } else {
-    display.replaceChildren(sprite("pack", "packicon"))
+    const back = node("button", "packback")
+    back.type = "button"
+    const pack = categories.packs.pack
+    const name = pack.startsWith("difficulty-") ? iconfor({difficulty: pack.slice(11)}) :
+      ["platformer", "featured", "epic", "legendary", "mythic"].includes(pack) ? pack :
+      pack === "all" ? "pack" : "demon"
+    const image = sprite(name)
+    image.alt = "open pack"
+    back.append(image)
+    back.addEventListener("click", openpack)
+    display.replaceChildren(back)
     position.textContent = ""
   }
   select("previouscard").disabled = entries.length < 2
@@ -371,7 +440,7 @@ async function openpack() {
   if (opening || loading) return
   const button = select("openpack")
   const status = select("pullstatus")
-  const category = categories.packs
+  const category = categories.packs.pack
   opening = true
   button.disabled = true
   select("openrefresh").disabled = true
@@ -380,7 +449,7 @@ async function openpack() {
     const {records, added} = await recordpull(database, result)
     merge(records)
     for (const draw of result) draw.first = added.delete(draw.card.key)
-    if (category === categories.packs) {
+    if (category === categories.packs.pack) {
       draws = result
       if (mode === "packs") {
         index = 0
@@ -405,7 +474,7 @@ function rank(card, id) {
 }
 
 function searchcollection(preferred) {
-  const id = categories.collection
+  const id = categories.collection.pack
   const deck = id === "all" ? pools.get(id).concat(
     [...collection.values()].filter(record => record.card && !currentkeys.has(record.key) &&
       (record.count || record.favorite)).map(record => record.card)
@@ -436,7 +505,7 @@ function searchcollection(preferred) {
 }
 
 function redraw(preferred) {
-  select("categoryselect").value = categories[mode]
+  renderpicker()
   if (mode === "collection") searchcollection(preferred)
   showcard()
 }
@@ -448,7 +517,10 @@ function details(card) {
   const saved = collection.get(card.key)
   const ranks = node("ul", "cardranks")
   for (const {id, rank} of card.packs) {
-    if (metadata.has(id)) ranks.append(node("li", "", metadata.get(id) + (rank != null ? " · #" + rank : "")))
+    if (!metadata.has(id)) continue
+    const entry = node("li")
+    entry.append(...packlabel(id, metadata.get(id) + (rank != null ? " · #" + rank : "")))
+    ranks.append(entry)
   }
   body.replaceChildren(cardelement(card, null, true))
   if (!currentkeys.has(card.key)) body.append(node("p", "", "retired card"))
@@ -463,7 +535,16 @@ function details(card) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-select("categoryselect").addEventListener("change", changecategory)
+select("categoryselect").addEventListener("click", showpicker)
+for (const link of document.querySelectorAll(".sourcelinks a[data-list]")) link.prepend(listicon(link.dataset.list))
+for (const dialog of document.querySelectorAll(".gddialog")) {
+  if ("ariaLabelledByElements" in dialog) dialog.ariaLabelledByElements = [dialog.querySelector("h2")]
+}
+for (const eventname of ["click", "focusin"]) {
+  document.addEventListener(eventname, event => {
+    if (!select("categorymenu").hidden && !event.target.closest(".packpicker")) closepicker()
+  })
+}
 select("openpack").addEventListener("click", openpack)
 select("viewpacks").addEventListener("click", () => changeview("packs"))
 select("viewcollection").addEventListener("click", () => changeview("collection"))
@@ -485,6 +566,19 @@ for (const [name, , action, amount] of directions) {
   select(name).addEventListener("click", () => action(amount))
 }
 document.addEventListener("keydown", event => {
+  const menu = select("categorymenu")
+  if (!menu.hidden) {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      closepicker(true)
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault()
+      const buttons = [...menu.querySelectorAll(".packchoice")]
+      const amount = event.key === "ArrowUp" ? -1 : 1
+      buttons[(buttons.indexOf(document.activeElement) + amount + buttons.length) % buttons.length]?.focus()
+    }
+    return
+  }
   if (loading || event.altKey || event.ctrlKey || event.metaKey ||
     event.target.closest?.("input, select, textarea, [contenteditable], dialog") ||
     document.querySelector(".gddialog[open]")) return
