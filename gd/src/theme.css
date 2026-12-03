@@ -12,6 +12,15 @@
   border: 2px solid transparent; border-image: url("../assets/svgs/panel.svg") 48 fill / 17.5px;
 }
 
+.gddialog::backdrop {
+  background: var(--gdshade, #1d110d59); animation: gdbackdropopen 140ms linear both;
+}
+
+@keyframes gdbackdropopen {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .gdwell {
   background: var(--gdwell); color: var(--gdtext);
   border: 1px solid #3e2115; border-radius: 6px;

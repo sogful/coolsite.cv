@@ -44,6 +44,15 @@ for (const label of goldLabels) {
 }
 
 const scriptUrl = document.currentScript.src;
+const motionurl = new URL("buttonmotion.js", scriptUrl).href;
+if (!Array.from(document.scripts).some(script => script.src === motionurl)) {
+  const motion = document.createElement("script");
+  motion.src = motionurl;
+  document.head.append(motion);
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 const artworkUrl = new URL("../assets/images/corner.png", scriptUrl);
 const corners = ["topleft", "topright", "bottomright", "bottomleft"];
 for (const corner of corners) {

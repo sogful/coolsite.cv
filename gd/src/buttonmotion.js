@@ -1,5 +1,7 @@
 (() => {
-  const controls = ".gdbutton, .optionarrow";
+  if (window.gdshowdialog) return;
+
+  const controls = ".gdbutton, .optionarrow, .gdhub a.button, .buttons > a:has(> img.button)";
   const accelerate = "cubic-bezier(.333333, 0, .666667, .333333)";
   const decelerate = "cubic-bezier(.333333, .666667, .666667, 1)";
   const bounce = [
@@ -120,4 +122,19 @@
   }, true);
 
   window.addEventListener("blur", () => release());
+
+  /*//////////////////////////////////////////////////////////////////////*/
+
+  const dialogframes = Array.from({length: 121}, (_, frame) => {
+    const time = frame / 120;
+    const scale = time === 1 ? 1 : 1 - .9 * 2 ** (-10 * time) * Math.cos(time * 2 * Math.PI / .6);
+    return {scale: String(scale)};
+  });
+
+  window.gdshowdialog = function gdshowdialog(dialog) {
+    if (dialog.open) return;
+    dialog.showModal();
+    const motion = dialog.animate(dialogframes, 500);
+    dialog.addEventListener("close", () => motion.cancel(), {once: true});
+  };
 })();

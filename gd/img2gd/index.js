@@ -820,19 +820,7 @@ async function prepareexports(raw, name) {
 const advanceddialog = document.querySelector(".advanceddialog");
 const advancedopen = document.querySelector(".advancedopen");
 
-function showdialog(dialog) {
-  if (dialog.open) return;
-  dialog.showModal();
-  const keyframes = Array.from({length: 121}, (_, frame) => {
-    const time = frame / 120;
-    const scale = time === 1 ? 1 : 1 - .9 * 2 ** (-10 * time) * Math.cos(time * 2 * Math.PI / .6);
-    return {scale: String(scale)};
-  });
-  const motion = dialog.animate(keyframes, 500);
-  dialog.addEventListener("close", () => motion.cancel(), {once: true});
-}
-
-advancedopen.addEventListener("click", () => showdialog(advanceddialog));
+advancedopen.addEventListener("click", () => window.gdshowdialog(advanceddialog));
 
 document.querySelectorAll(".dialogclose").forEach(button => {
   button.addEventListener("click", () => button.closest(".appdialog").close());
