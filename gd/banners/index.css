@@ -9,22 +9,27 @@ body {
 .hero .gdlogo { font-size: inherit; }
 .hero p { margin: .8rem 0 1.5rem; }
 .hero a { color: #ffd748; font: inherit; }
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 .gallery {
-  display: flex; flex-wrap: wrap;
-  justify-content: center; align-items: flex-start;
-  gap: .8rem;
+  display: grid; grid-template-columns: repeat(auto-fit,min(100%,18rem));
+  justify-content: center; gap: .8rem;
 }
 .gallery-status:empty { display: none; }
 .banner {
   position: relative; isolation: isolate;
+  box-sizing: border-box; aspect-ratio: 4 / 3;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: .32rem; padding: .7rem;
   overflow: hidden; border-radius: .75rem;
-  display: grid; justify-items: center;
-  padding: .85rem 1rem; gap: .28rem;
-  background: #121019; color: white;
+  background: #121019; color: #fff;
   box-shadow: 0 2px 5px #001d49;
 }
 .banner h2 { margin: 0; line-height: 1; }
-.banner h2 pusab { font-size: 1.65rem; }
+.banner h2 pusab { font-size: 1.45rem; }
+.banner h2 .qualifier { opacity: .5; }
 .banner > .gdgold { font-size: 1rem; }
 .banner-preview {
   position: absolute; inset: 0;
@@ -32,16 +37,18 @@ body {
   object-fit: cover; opacity: .45;
   z-index: -1; pointer-events: none;
 }
-.downloads { display: flex; gap: .28rem; }
-.downloads .gdbutton {
-  box-sizing: border-box; padding: .18em .5em;
-  font-size: 1.22rem; line-height: 1;
-  min-height: 0; height: 2em;
-  --gdbuttonrim: .55em;
+.downloads {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  width: min(100%,15.75rem); gap: .18rem .28rem;
+  justify-items: center;
 }
-.downloads.half .gdbutton { font-size: .61rem; }
+.downloads .gdbutton {
+  box-sizing: border-box; width: 100%;
+  min-height: 0; height: 2em;
+  font-size: 1rem; line-height: 1;
+  padding: .18em .25em; --gdbuttonrim: .55em;
+}
+.downloads .half { width: 50%; font-size: .5rem; }
 .downloads .gdgold { font-size: inherit; white-space: nowrap; }
 .banner footer { display: flex; gap: .7rem; }
 .banner footer a { font: .72rem aller,sans-serif; color: #fff; }
-.downloads .gdbutton { width: 5.5em; }
-

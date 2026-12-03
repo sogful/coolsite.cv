@@ -53,27 +53,34 @@ function card(level) {
   video.dataset.src = base + "preview.mp4";
   video.setAttribute("aria-hidden", "true");
   const title = document.createElement("h2");
-  const name = document.createElement("pusab");
-  name.textContent = level.cut ? level.name + " · " + level.cut : level.name;
-  title.append(name);
+  const caption = level.cut ? level.name + " (" + level.cut + ")" : level.name;
+  for (const part of caption.split(/(\([^()]*\))/).filter(Boolean)) {
+    const name = document.createElement("pusab");
+    if (part.startsWith("(")) name.className = "qualifier";
+    if (title.childElementCount) title.append(" ");
+    name.textContent = part.trim();
+    title.append(name);
+  }
   article.append(video, title);
   if (level.creator) article.append(gold("by " + level.creator));
-  for (const small of [false, true]) {
-    const row = document.createElement("div");
-    row.className = small ? "downloads half" : "downloads";
-    for (const fps of [24, 20, 15]) {
+  const buttons = document.createElement("div");
+  buttons.className = "downloads";
+  for (const [column,fps] of [24,20,15].entries()) {
+    for (const small of [false,true]) {
       const key = String(fps) + (small ? "small" : "");
       if (!level.files.includes(key)) continue;
       const button = link(base + key + ".gif", "");
-      button.className = "gdbutton";
-      button.title = level.name + " · " + fps + " fps · " + (small ? "340 × 120" : "680 × 240");
-      button.append(gold(small ? fps + " 1/2" : fps + " fps"));
-      row.append(button);
+      button.className = small ? "gdbutton half" : "gdbutton";
+      button.title = level.name + " (" + fps + " fps, " + (small ? "340 × 120" : "680 × 240") + ")";
+      button.style.gridColumn = column + 1;
+      button.style.gridRow = small ? 2 : 1;
+      button.append(gold(small ? "1/2" : fps + " fps"));
+      buttons.append(button);
     }
-    if (row.children.length) article.append(row);
   }
+  article.append(buttons);
   const footer = document.createElement("footer");
-  if (level.submitter) footer.append(link("https://x.com/" + level.submitter, "submitted by " + level.submitter));
+  if (level.submitter) footer.append(link("https://x.com/" + level.submitter, "submitter"));
   if (level.macro) footer.append(link("files/" + (level.folder || level.slug) + "/macro.gdr2", "macro used"));
   if (footer.children.length) article.append(footer);
   observer.observe(video);
