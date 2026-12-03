@@ -16,7 +16,6 @@ body {
   display: grid; grid-template-columns: repeat(auto-fit,min(100%,20rem));
   justify-content: center; gap: .8rem;
 }
-.gallery-status:empty { display: none; }
 .banner {
   position: relative; isolation: isolate;
   box-sizing: border-box; aspect-ratio: 16 / 9;
