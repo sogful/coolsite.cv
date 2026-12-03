@@ -42,7 +42,7 @@ function setgoldtext(label, content) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 (() => {
-  const selector = "pusab, .gdgold";
+  const selector = "pusab, .gdpusab, .gdgold";
   const known = new WeakMap();
   const em = 96;
   const pad = 12;

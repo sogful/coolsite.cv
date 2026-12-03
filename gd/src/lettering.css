@@ -4,7 +4,7 @@
   font-display: swap;
 }
 
-pusab,
+:is(pusab, .gdpusab),
 .gdgold,
 .gdlogo {
   position: relative; isolation: isolate;
@@ -12,13 +12,13 @@ pusab,
   font-weight: 400; font-synthesis: none;
 }
 
-pusab,
+:is(pusab, .gdpusab),
 .gdgold {
   font-family: pusab, Arial, sans-serif; font-kerning: normal;
   letter-spacing: normal; word-spacing: normal;
 }
 
-pusab {
+:is(pusab, .gdpusab) {
   font-size: clamp(1rem, 4vw, 1.3125rem); color: var(--gdfill, #fff);
   -webkit-text-stroke: clamp(.043em, .92px, .05em) #000;
   text-shadow: .027em .044em .012em #0008;
@@ -106,7 +106,7 @@ pusab {
 
 
 @media (forced-colors: active) {
-  pusab,
+  :is(pusab, .gdpusab),
   .gdgoldface .gdgoldrun,
   .gdlogoface {
     color: CanvasText; background-image: none;
@@ -131,7 +131,7 @@ pusab {
 }
 
 @media (forced-colors: none) {
-  pusab.gdprinted {
+  :is(pusab, .gdpusab).gdprinted {
     -webkit-text-fill-color: transparent; -webkit-text-stroke-width: 0;
     text-shadow: none;
   }

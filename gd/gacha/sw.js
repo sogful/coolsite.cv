@@ -1,4 +1,4 @@
-const shell = "gd-gacha-shell-8"
+const shell = "gd-gacha-shell-10"
 const root = new URL("./", self.location.href)
 const files = [
   "index.html", "style.css", "app.js", "offline.js", "collection.js",
