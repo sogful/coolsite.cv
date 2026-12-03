@@ -111,6 +111,7 @@ async function complete(cache, manifest) {
 }
 
 async function update(cache, progress) {
+  progress("checking for updates")
   const old = await installed(cache)
   const response = await timedfetch(remote, 10000)
   if (!response.ok) throw new Error("the level catalog is unavailable")
@@ -119,7 +120,9 @@ async function update(cache, progress) {
 
   await download(cache, manifest.cards, "downloading level data", progress)
   await download(cache, manifest.thumbs, "saving thumbnails for offline play", progress)
+  progress("verifying level data")
   await readcards(cache, manifest)
+  progress("saving the offline catalog")
   if (await complete(cache, old) && !same(old, manifest)) await cache.put(previous, Response.json(old))
   await cache.put(active, Response.json(manifest))
 
@@ -171,6 +174,7 @@ export async function catalog(progress) {
     const backup = await installed(cache, previous)
     manifest = await complete(cache, backup) ? backup : await refresh(progress)
   }
+  progress("loading saved levels")
   const cards = await readcards(cache, manifest)
 
   return {

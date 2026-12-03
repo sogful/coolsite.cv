@@ -1,7 +1,7 @@
-const shell = "gd-gacha-shell-13"
+const shell = "gd-gacha-shell-16"
 const root = new URL("./", self.location.href)
 const files = [
-  "index.html", "style.css", "panel.svg", "logo.svg", "app.js", "offline.js", "collection.js",
+  "index.html", "style.css", "panel.svg", "logo.svg", "cardback.svg", "app.js", "offline.js", "collection.js",
   "../src/global.css", "../src/lettering.css", "../src/lettering.js",
   "../src/theme.css", "../src/controls.css", "../src/buttonmotion.js",
   "../assets/fonts/oxygene.woff2", "../assets/fonts/oxygenelegacy.woff2",
@@ -15,7 +15,11 @@ const files = [
     "demon-easy", "demon-medium", "demon-hard", "demon-insane", "demon-extreme",
     "auto", "easy", "normal", "hard", "harder", "insane", "unrated",
     "featured", "epic", "legendary", "mythic", "platformer"
-  ].map(name => "assets/" + name + ".webp")
+  ].map(name => "assets/" + name + ".webp"),
+  ...[
+    "aredl", "pointercrate", "gdrateplus", "global-demonlist", "nerfed-demons",
+    "demon-ladder", "nine-circles", "19gdps", "pemonlist", "impossible-levels", "silent-levels", "level-thumbnails"
+  ].map(name => "assets/lists/" + name + ".webp")
 ].map(file => new URL(file, root).href)
 const shellfiles = new Set(files)
 const page = files[0]
