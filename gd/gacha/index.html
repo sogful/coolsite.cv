@@ -12,97 +12,124 @@
     <link rel="stylesheet" href="../src/controls.css">
     <link rel="stylesheet" href="style.css">
     <script src="../src/lettering.js" defer></script>
+    <script src="../src/buttonmotion.js" defer></script>
     <script type="module" src="app.js"></script>
   </head>
   <body class="gdtheme gachapage">
     <main class="gachamain">
-      <header class="pagehead">
-        <a class="back gdbutton gdcircle" href="../" title="gd stuff"><span class="backtext">gd stuff</span><span class="arrow-icon" aria-hidden="true"></span></a>
-        <h1><oxygene>GD Gacha</oxygene></h1>
-        <span class="offlinestate" role="status"></span>
-      </header>
+      <div class="gachacenter">
+        <header class="pagehead">
+          <h1><oxygene>GD Gacha</oxygene></h1>
+        </header>
 
-      <section class="gdpane loader">
-        <h2 class="loadtitle gdpusab">setting up offline play</h2>
-        <p class="loadstatus" role="status">starting the service worker</p>
-        <label class="progresslabel" hidden><span class="accessible">offline download progress</span><progress class="loadprogress"></progress></label>
-        <button class="gdbutton loadretry" type="button" hidden>retry</button>
-      </section>
-
-      <div class="game" hidden>
-        <nav class="tabs">
-          <button class="gdbutton viewpacks" type="button" aria-pressed="true">packs</button>
-          <button class="gdbutton viewcollection" type="button" aria-pressed="false">collection</button>
-        </nav>
-
-        <section class="gdpane packsview">
-          <div class="packcontrols">
-            <label class="field"><span>choose a pack</span><select class="gdinput packselect"></select></label>
-            <button class="gdbutton openpack" type="button">open pack</button>
+        <section class="gdpane loader">
+          <div class="gachaprogress gdslider" role="progressbar" title="offline download progress" aria-valuemin="0" aria-valuemax="100" hidden>
+            <span class="loadedsize" aria-hidden="true"></span>
+            <span class="totalsize" aria-hidden="true"></span>
           </div>
-          <p class="poolnote"></p>
-          <div class="gachawell revealwell">
-            <div class="emptyreveal">
-              <span class="packart" aria-hidden="true"><span>★</span></span>
-              <h2 class="gdpusab">ready to pull?</h2>
-              <p>five cards per pack. open as many as you like.</p>
+          <p class="loadstatus" role="status"><gold>starting the service worker</gold></p>
+          <p class="loaderror" role="status" hidden></p>
+          <button class="gdbutton loadretry" type="button" hidden><gold>retry</gold></button>
+        </section>
+
+        <div class="game" hidden>
+          <nav class="tabs">
+            <button class="gdbutton viewpacks" type="button" aria-pressed="true"><gold>packs</gold></button>
+            <button class="gdbutton viewcollection" type="button" aria-pressed="false"><gold>collection</gold></button>
+          </nav>
+          <section class="gdpane workspace">
+            <div class="categorycontrols">
+              <button class="gdbutton arrowcontrol previouscategory" type="button">
+                <img class="arrow arrowup" src="assets/arrow.webp" alt=""><span>category up</span>
+              </button>
+              <label class="categoryfield">
+                <span class="accessible">card category</span>
+                <select class="gdinput categoryselect"></select>
+              </label>
+              <button class="gdbutton arrowcontrol nextcategory" type="button">
+                <img class="arrow arrowdown" src="assets/arrow.webp" alt=""><span>category down</span>
+              </button>
             </div>
-            <div class="pullgrid"></div>
-          </div>
-          <p class="pullstatus" role="status"></p>
-        </section>
 
-        <section class="gdpane collectionview" hidden>
-          <div class="collectioncontrols">
-            <label class="field"><span>search cards</span><input class="gdinput cardsearch" type="search" placeholder="level, creator, or id"></label>
-            <label class="field"><span>show</span><select class="gdinput cardfilter">
-              <option value="owned">owned</option>
-              <option value="all">all cards</option>
-              <option value="missing">missing</option>
-              <option value="foil">foils</option>
-              <option value="favorites">favorites</option>
-            </select></label>
-            <label class="field"><span>pack</span><select class="gdinput collectionpack"></select></label>
-            <label class="field"><span>sort by</span><select class="gdinput cardsort">
-              <option value="recent">recent pulls</option>
-              <option value="name">level name</option>
-              <option value="count">copies</option>
-              <option value="rank">pack rank</option>
-            </select></label>
-          </div>
-          <p class="collectionstatus" role="status"></p>
-          <div class="collectiongrid"></div>
-          <div class="pages" hidden>
-            <button type="button" class="gdbutton prevpage">previous</button>
-            <span class="pagenumber"></span>
-            <button type="button" class="gdbutton nextpage">next</button>
-          </div>
-        </section>
+            <div class="collectioncontrols" hidden>
+              <label class="field"><span class="accessible">search cards</span><input class="gdinput cardsearch" type="search" placeholder="search cards"></label>
+              <label class="field"><span class="accessible">show</span><select class="gdinput cardfilter">
+                <option value="owned">owned</option>
+                <option value="all">all cards</option>
+                <option value="missing">missing</option>
+                <option value="foil">foils</option>
+                <option value="favorites">favorites</option>
+              </select></label>
+              <label class="field"><span class="accessible">sort by</span><select class="gdinput cardsort">
+                <option value="recent">recent</option>
+                <option value="name">level name</option>
+                <option value="count">copies</option>
+                <option value="rank">pack rank</option>
+              </select></label>
+            </div>
 
-        <details class="sources">
-          <summary>data sources</summary>
-          <ul class="sourcelinks">
-            <li><a href="https://aredl.net/">All Rated Extreme Demons List</a></li>
-            <li><a href="https://pointercrate.com/demonlist/">Pointercrate</a></li>
-            <li><a href="https://gdrateplus.com/">GDRate+</a></li>
-            <li><a href="https://demonlist.org/">Global Demonlist</a></li>
-            <li><a href="https://www.nerfeddemonlist.net/">Nerfed Demonlist</a></li>
-            <li><a href="https://gdladder.com/">GD Demon Ladder by Diversion</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></li>
-            <li><a href="https://ninecirclesdemonlist.com/">Nine Circles Demonlist</a></li>
-            <li><a href="https://demonlist.19gdps.com/">1.9 GDPS Demonlist</a></li>
-            <li><a href="https://pemonlist.com/">Pemonlist</a></li>
-            <li><a href="https://impossiblelevels.com/">Impossible Levels List</a></li>
-            <li><a href="https://levelthumbs.prevter.me/swagger">Level Thumbnails</a></li>
-          </ul>
-        </details>
+            <div class="gdwell cardstage">
+              <button class="gdbutton arrowcontrol previouscard" type="button" disabled>
+                <img class="arrow arrowleft" src="assets/arrow.webp" alt=""><span>previous card</span>
+              </button>
+              <div class="carddisplay"></div>
+              <button class="gdbutton arrowcontrol nextcard" type="button" disabled>
+                <img class="arrow arrowright" src="assets/arrow.webp" alt=""><span>next card</span>
+              </button>
+            </div>
+            <div class="packactions">
+              <button class="gdbutton openpack" type="button"><gold>open pack</gold></button>
+              <p class="cardposition" role="status"></p>
+            </div>
+            <p class="pullstatus accessible" role="status"></p>
+          </section>
+        </div>
       </div>
 
-      <dialog class="gdpane carddialog">
+      <footer class="footer">
+        <span class="catalogcount"></span>
+        <button class="footerbutton opensources" type="button" aria-haspopup="dialog">data sources</button>
+        <button class="footerbutton openrefresh" type="button" aria-haspopup="dialog" disabled>refresh data</button>
+        <span class="offlinestate" role="status"></span>
+      </footer>
+
+      <dialog class="gdpane gddialog carddialog" closedby="any" title="card details">
         <div class="dialogbody"></div>
-        <div class="dialogactions">
-          <button class="gdbutton favorite" type="button"></button>
-          <form method="dialog"><button class="gdbutton" type="submit">close</button></form>
-        </div>
+        <form class="dialogactions" method="dialog">
+          <button class="gdbutton favorite" type="button" aria-pressed="false">
+            <img class="favoriteicon" src="assets/star-off.webp" alt=""><gold>favorite</gold>
+          </button>
+          <button class="gdbutton" type="submit" autofocus><gold>close</gold></button>
+        </form>
+      </dialog>
+
+      <dialog class="gdpane gddialog sourcesdialog" closedby="any" title="data sources">
+        <h2><gold>data sources</gold></h2>
+        <ul class="sourcelinks">
+          <li><a href="https://aredl.net/">All Rated Extreme Demons List</a></li>
+          <li><a href="https://pointercrate.com/demonlist/">Pointercrate</a></li>
+          <li><a href="https://gdrateplus.com/">GDRate+</a></li>
+          <li><a href="https://demonlist.org/">Global Demonlist</a></li>
+          <li><a href="https://www.nerfeddemonlist.net/">Nerfed Demonlist</a></li>
+          <li><a href="https://gdladder.com/">GD Demon Ladder by Diversion</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></li>
+          <li><a href="https://ninecirclesdemonlist.com/">Nine Circles Demonlist</a></li>
+          <li><a href="https://demonlist.19gdps.com/">1.9 GDPS Demonlist</a></li>
+          <li><a href="https://pemonlist.com/">Pemonlist</a></li>
+          <li><a href="https://impossiblelevels.com/">Impossible Levels List</a></li>
+          <li><a href="https://levelthumbs.prevter.me/swagger">Level Thumbnails</a></li>
+        </ul>
+        <form class="dialogactions" method="dialog">
+          <button class="gdbutton" autofocus><gold>close</gold></button>
+        </form>
+      </dialog>
+
+      <dialog class="gdpane gddialog refreshdialog" closedby="any" title="refresh data">
+        <h2><gold>refresh data</gold></h2>
+        <p>Levels refresh twice a week when online which should be enough to catch up on level updates, are you sure you want to reroll?</p>
+        <form class="dialogactions" method="dialog">
+          <button class="gdbutton" value="cancel" autofocus><gold>cancel</gold></button>
+          <button class="gdbutton confirmrefresh" type="button"><gold>reroll</gold></button>
+        </form>
       </dialog>
     </main>
   </body>

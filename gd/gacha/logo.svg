@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <filter id="bevel" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+    <feOffset in="SourceAlpha" dy="-.061" result="raised"/>
+    <feComposite in="SourceAlpha" in2="raised" operator="out" result="bottom"/>
+    <feColorMatrix in="SourceGraphic" values=".55 0 0 0 .07  0 .52 0 0 .014  0 0 .55 0 .15  0 0 0 1 0" result="shade"/>
+    <feComposite in="shade" in2="bottom" operator="in" result="bevel"/>
+    <feOffset in="SourceAlpha" dy=".012" result="lowered"/>
+    <feComposite in="SourceAlpha" in2="lowered" operator="out" result="top"/>
+    <feColorMatrix in="SourceGraphic" values="0 0 0 0 .97  0 0 0 0 .87  0 0 0 0 1  3.75 0 0 0 -2"/>
+    <feComposite in2="top" operator="in" result="shine"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="bevel"/><feMergeNode in="shine"/></feMerge>
+  </filter>
+</svg>
