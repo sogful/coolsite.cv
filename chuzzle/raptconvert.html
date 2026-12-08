@@ -29,21 +29,27 @@
             font-display: swap;
         }
 
+        html {
+            background: #000; overflow-x: hidden;
+        }
+
         body {
-            background-color: black; padding: 1em;
-            color: white; height: var(--vh); margin: 0;
+            box-sizing: border-box; min-height: var(--vh);
+            margin: 0; padding: 1em;
             display: flex; flex-direction: column;
-            overflow: hidden
+            color: #fff; isolation: isolate;
         }
 
         .bg {
-            position: fixed;
-            inset: 0; width: 100vw; height: var(--vh);
-            opacity: 0.35; z-index: -1; pointer-events: none;
-            left: -8vw; top: -8vh; width: 116vw; height: 116vh;
-            background-image: url("assets/images/bg.webp");
-            background-repeat: repeat; background-size: 600px 600px;
-            background-position: 0 0;
+            position: fixed; inset: 0;
+            overflow: hidden; z-index: -1;
+            pointer-events: none;
+        }
+
+        .bg::before {
+            content: ""; position: absolute;
+            inset: -12vmax; opacity: .35;
+            background: url("assets/images/bg.webp") repeat 0 0 / 600px 600px;
             transform: rotate(-5deg); animation: bgscroll 60s linear infinite;
         }
         @keyframes bgscroll {
@@ -52,8 +58,6 @@
         }
 
         /*//////////////////////////////////////////////////////////////////////*/
-
-        textarea {max-width: 90vw}
 
         canvas, img, p, a {user-select: none}
         a {
@@ -82,7 +86,8 @@
         /* ^- this BUM really thought i'd give up. nuh uh */
 
         .logo {
-            display: block; width: 600px; max-width: 90vw;
+            display: block; width: 600px; max-width: 100%;
+            flex: none;
             margin: 0; overflow: visible; user-select: none;
         }
         .logo text {
@@ -102,7 +107,8 @@
         /*//////////////////////////////////////////////////////////////////////*/
 
         form {
-            width: 400px;
+            box-sizing: border-box; width: calc(400px + 4em);
+            max-width: 100%; flex: none;
             box-shadow:
             inset 0 0 0 8px #9705a4, inset 0 0 0 10px #8a0f9b, 
             inset 0 0 0 12px #8a0820, inset 0 0 0 15px #ff2500, inset 0 0 0 17px #ffeb00, inset 0 0 0 19px #ffa900, inset 0 0 0 21px #c67228;
@@ -120,11 +126,13 @@
         textarea {
             background-color: #2e0029; color: white;
             outline: none; border: none; resize: none;
-            width: calc(100% - 15px); height: 100px; border-radius: 1em;
+            box-sizing: border-box; width: 100%;
+            height: 100px; border-radius: 1em;
             padding: 0.5em;
             scrollbar-width: none; -ms-overflow-style: none;
         }
         textarea::-webkit-scrollbar {display: none}
+        .status {overflow-wrap: break-word}
 
         hr {
             width: calc(100% - 39px); height: 3px;
