@@ -104,6 +104,35 @@
             }
         }
         if (movedtarget) {redirectto = movedtarget + location.search + location.hash}
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
+        const htmlpages = new Set([
+            "404.html",
+            "chuzzle/codes.html",
+            "chuzzle/raptconvert.html",
+            "gd/audio.html",
+            "misc/1kb.html",
+            "misc/grief.html",
+            "misc/love.html",
+            "misc/rarecats.html",
+            "misc/stupiddumb.html",
+            "misc/ucg/old.html",
+            "misc/wemmbu.html",
+            "tools/bookmarks/bookmarks.html",
+            "tools/bookmarks/dlbookmarks.html",
+            "tools/bookmarks/old/bookmarks.html",
+            "tools/iwbtg/runtime/studio.html",
+            "tos.html"
+        ]);
+        if (location.pathname.endsWith("/")) {
+            const explicit = path.endsWith(".html");
+            const htmlpath = explicit ? path : path + ".html";
+            if (htmlpages.has(htmlpath) && (explicit || !redirectto)) {
+                redirectto = "/" + htmlpath + location.search + location.hash;
+            }
+        }
+
         window.__redirectto = redirectto;
         
 
