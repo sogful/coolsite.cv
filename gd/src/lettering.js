@@ -42,6 +42,7 @@ function setgoldtext(label, content) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 (() => {
+  if (!document.fonts || typeof ResizeObserver === "undefined") return;
   const selector = "pusab, .gdpusab, .gdgold";
   const known = new WeakMap();
   const em = 96;
@@ -57,7 +58,8 @@ function setgoldtext(label, content) {
       label.classList.remove("gdprinted");
       return;
     }
-    if (gold && !label.querySelector(".gdgoldface")) setgoldtext(label,text);
+    const face = label.querySelector(".gdgoldface");
+    if (gold && (!face || face.textContent.trim() !== text)) setgoldtext(label, text);
     if (!gold && Array.from(label.children).some(child => !child.matches(".gdink"))) {
       label.querySelector(".gdink")?.remove();
       label.classList.remove("gdprinted");
@@ -68,7 +70,15 @@ function setgoldtext(label, content) {
     const ink = label.querySelector(".gdink") || document.createElement("canvas");
     const ctx = ink.getContext("2d");
     ctx.font = em + "px pusab";
-    const width = ctx.measureText(text).width;
+    const runs = gold ? [...label.querySelectorAll(".gdgoldface .gdgoldrun")].map(run => ({
+      text: run.textContent,
+      small: run.classList.contains("gdgoldsmall")
+    })) : [{text}];
+    let width = 0;
+    for (const run of runs) {
+      run.x = pad + width;
+      width += ctx.measureText(run.text).width;
+    }
     if (width * size / em > label.clientWidth + Math.max(2, size * .12) || width > 4000) {
       ink.remove();
       label.classList.remove("gdprinted");
@@ -79,30 +89,27 @@ function setgoldtext(label, content) {
     ink.height = em + 2 * pad;
     ctx.font = em + "px pusab";
     const metrics = ctx.measureText(text);
-    const baseline = pad + (em + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2 - 1;
+    const ascent = metrics.fontBoundingBoxAscent ?? em * .8;
+    const descent = metrics.fontBoundingBoxDescent ?? em * .2;
+    const baseline = pad + (em + ascent - descent) / 2 - 1;
     ctx.lineJoin = "round";
     ctx.lineWidth = em * (gold ? .072 : .043);
     ctx.strokeStyle = "#000";
     ctx.shadowColor = gold ? "#0005" : "#0008";
     ctx.shadowOffsetX = em * .025;
     ctx.shadowOffsetY = em * .04;
-    ctx.strokeText(text, pad, baseline);
+    for (const run of runs) ctx.strokeText(run.text, run.x, baseline);
     ctx.shadowColor = "transparent";
     if (gold) {
-      let x = pad;
-      for (const run of label.querySelectorAll(".gdgoldface .gdgoldrun")) {
-        const chars = run.textContent;
-        const m = ctx.measureText(chars);
-        const small = run.classList.contains("gdgoldsmall");
-        const top = baseline - em * (small ? .59 : .69);
-        const gradient = ctx.createLinearGradient(0,top,0,top + em * (small ? .50 : .607));
-        gradient.addColorStop(0,"#ffae00");
-        gradient.addColorStop(.36,small ? "#ffc933" : "#ffc228");
-        gradient.addColorStop(.71,"#ffdc4b");
-        gradient.addColorStop(1,"#ffe659");
+      for (const run of runs) {
+        const top = baseline - em * (run.small ? .59 : .69);
+        const gradient = ctx.createLinearGradient(0, top, 0, top + em * (run.small ? .50 : .607));
+        gradient.addColorStop(0, "#ffae00");
+        gradient.addColorStop(.36, run.small ? "#ffc933" : "#ffc228");
+        gradient.addColorStop(.71, "#ffdc4b");
+        gradient.addColorStop(1, "#ffe659");
         ctx.fillStyle = gradient;
-        ctx.fillText(chars,x,baseline);
-        x += m.width;
+        ctx.fillText(run.text, run.x, baseline);
       }
     } else {
       ctx.fillStyle = css.color;
