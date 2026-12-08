@@ -27,11 +27,13 @@
     }
 
     .page {
-        width: min(100%, 570px); margin: 0 auto;
+        width: 100%; max-width: 570px;
+        margin: 0 auto;
         padding: 30px 12px; box-sizing: border-box;
     }
     .logo {
-        display: block; width: min(100%, 550px);
+        display: block; width: 100%;
+        max-width: 550px;
         margin: 0 auto 12px;
     }
 
@@ -51,14 +53,22 @@
         flex-direction: column; align-items: center;
         width: 100%; text-align: center;
     }
-    .folder {
-        display: block; width: 110px;
-        height: 110px; object-fit: contain;
+    .folderart {
+        position: relative; width: 110px;
+        height: 110px; margin: 0 auto;
     }
-    .label {
-        position: absolute; top: var(--label-top, 65px);
-        font-size: var(--label-size, 19px);
-        white-space: nowrap; pointer-events: none;
+    .folder {
+        display: block; width: 100%;
+        height: 100%; object-fit: contain;
+    }
+    .folderlabel {
+        position: absolute; top: 65px;
+        left: 0; right: 0;
+        font: 19px/1.05 pusab, Arial, sans-serif; color: #fff;
+        text-align: center; white-space: nowrap;
+        text-shadow: 0 1px 2px #000; -webkit-text-stroke: .043em #000;
+        -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+        pointer-events: none;
     }
     .folderinfo {
         font: 11px aller, sans-serif; color: #d6d6d6;
@@ -125,8 +135,10 @@
     <div class="list">
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/sfx.png" alt="">
-            <pusab class="label">ALL</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/sfx.png" alt="">
+                <span class="folderlabel">ALL</span>
+            </div>
             <span class="folderinfo">973MB · 23037 files · v109</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/RYpVgIBZ#tt3LteLYuzUg6pZtSUmqjA">
@@ -136,8 +148,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/library.png" alt="">
-            <pusab class="label" style="--label-size: 17px; --label-top: 65px">19-2000²</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/library.png" alt="">
+                <span class="folderlabel" style="font-size: 17px; top: 65px">19-2000²</span>
+            </div>
             <span class="folderinfo">4.46GB · 1966 files · v134</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/e5QgRL5C#q90C8pDoJEk-IC9fqM0IvQ">
@@ -147,8 +161,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/library.png" alt="">
-            <pusab class="label" style="--label-size: 14px; --label-top: 67px">2001-5000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/library.png" alt="">
+                <span class="folderlabel" style="font-size: 14px; top: 67px">2001-5000</span>
+            </div>
             <span class="folderinfo">5.83GB · 3000 files · v134</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/2wgikaiT#u6rsjakPsuBXi8OtNk_Lug">
@@ -158,8 +174,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/library.png" alt="">
-            <pusab class="label" style="--label-size: 14px; --label-top: 67px">5001-8000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/library.png" alt="">
+                <span class="folderlabel" style="font-size: 14px; top: 67px">5001-8000</span>
+            </div>
             <span class="folderinfo">6.70GB · 2999 files · v134</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/flp2CZZR#rySfncv7O0M1TMCUYSL3uw">
@@ -169,8 +187,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/library.png" alt="">
-            <pusab class="label" style="--label-size: 13px; --label-top: 68px">8001-11000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/library.png" alt="">
+                <span class="folderlabel" style="font-size: 13px; top: 68px">8001-11000</span>
+            </div>
             <span class="folderinfo">9.33GB · 3000 files · v134</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/UJo0RbRb#zKtByrGCGUrrmrxthwkChA">
@@ -180,8 +200,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/library.png" alt="">
-            <pusab class="label" style="--label-size: 13px; --label-top: 68px">11001-12756</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/library.png" alt="">
+                <span class="folderlabel" style="font-size: 13px; top: 68px">11001-12756</span>
+            </div>
             <span class="folderinfo">3.95GB · 1748 files · v134</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/NcBEUDQK#crq5bYnoc3SLsp06x04XVg">
@@ -191,8 +213,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
-            <pusab class="label">1-10000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
+                <span class="folderlabel">1-10000</span>
+            </div>
             <span class="folderinfo">5.96GB · 5249 files</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/JU4xQJAD#HqqpA15puQvULFf8UOmRLA">
@@ -202,8 +226,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
-            <pusab class="label" style="--label-size: 12px; --label-top: 69px">10001-20000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
+                <span class="folderlabel" style="font-size: 12px; top: 69px">10001-20000</span>
+            </div>
             <span class="folderinfo">9.16GB · 5392 files</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/BNxyAarY#FlWQvCrCpP80WIe1Dx812Q">
@@ -213,8 +239,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
-            <pusab class="label" style="--label-size: 12px; --label-top: 69px">20001-30000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
+                <span class="folderlabel" style="font-size: 12px; top: 69px">20001-30000</span>
+            </div>
             <span class="folderinfo">10.42GB · 5642 files</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/OhIjGIII#ydrktzCAvkHkE5mm94D9Mw">
@@ -224,8 +252,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
-            <pusab class="label" style="--label-size: 11px; --label-top: 70px">30001-40000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
+                <span class="folderlabel" style="font-size: 11px; top: 70px">30001-40000</span>
+            </div>
             <span class="folderinfo">11.08GB · 5735 files</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/GwgH3ZIZ#8uOIfeAWpM3uRPXsZlOsxA">
@@ -235,8 +265,10 @@
         </div>
 
         <div class="box">
-            <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
-            <pusab class="label" style="--label-size: 11px; --label-top: 70px">40001-50000</pusab>
+            <div class="folderart">
+                <img class="folder" src="assets/images/folders/newgrounds.png" alt="">
+                <span class="folderlabel" style="font-size: 11px; top: 70px">40001-50000</span>
+            </div>
             <span class="folderinfo">11.35GB · 5699 files</span>
             <div class="buttons">
                 <a href="https://mega.nz/folder/2g5SSKKb#TDAuIvM_SiQx1Cp0df1A_Q">
