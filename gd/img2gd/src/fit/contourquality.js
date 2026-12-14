@@ -35,7 +35,7 @@ function contourplanerror(source, rendered, width, expected = contourfeatures(so
   const size = source.length / 4, height = size / width;
   const actual = contourfeatures(rendered, width);
   const detectedink = new Float32Array(size), detectededge = new Float32Array(size);
-  let ink = 0, drawnink = 0, edges = 0, matchedink = 0, matchededge = 0;
+  let ink = 0, drawnink = 0, sourceedges = 0, drawedges = 0, matchedink = 0, matchededge = 0;
   let color = 0, clear = 0, leakage = 0;
   for (let pixel = 0; pixel < size; pixel += 1) {
     const at = pixel * 4, x = pixel % width, y = Math.floor(pixel / width);
@@ -50,7 +50,8 @@ function contourplanerror(source, rendered, width, expected = contourfeatures(so
     }
     ink += expected.ink[pixel];
     drawnink += actual.ink[pixel];
-    edges += expected.magnitude[pixel] + actual.magnitude[pixel];
+    sourceedges += expected.magnitude[pixel];
+    drawedges += actual.magnitude[pixel];
     if (!expected.magnitude[pixel] && !expected.ink[pixel]) continue;
     let bestink = 0, bestedge = 0;
     for (let dy = -Math.min(1, y); dy <= Math.min(1, height - 1 - y); dy += 1) {
@@ -77,9 +78,10 @@ function contourplanerror(source, rendered, width, expected = contourfeatures(so
     matchededge += detectededge[i];
   }
   const inkloss = (ink - matchedink + falseink) / Math.max(ink + drawnink, size * 2.55);
+  const edges = sourceedges + drawedges;
   const edgeloss = Math.max(0, edges - matchededge) / Math.max(1, edges);
   const score = color / (size * 6) + 30 * (inkloss + edgeloss) + leakage / size;
-  return {score, clear, leakage, ink, falseink};
+  return {score, clear, leakage, ink, falseink, contrast: sourceedges ? drawedges / sourceedges : 1};
 }
 
 /*//////////////////////////////////////////////////////////////////////*/

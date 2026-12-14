@@ -104,6 +104,7 @@ async function runfitsearch(limit, trials, revision) {
     if (revision !== fitrevision) return false;
     restorefit(best);
     if (!await polishtextures(revision)) return false;
+    if (fitselect.value === "auto" && imageopaque) keepcontender("texture search");
     comparephotobase(broad, revision);
     return revision === fitrevision;
   } finally {
@@ -126,12 +127,15 @@ async function polishtextures(revision) {
   keepcontender("colors");
   if (imageopaque && plan.length >= 128) {
     statuscopy.textContent = "Refining contours...";
-    if (await refinephotocontours(revision, 0.4) && revision === fitrevision) {
-      rememberfit(plan);
-      await refinephotocontours(revision, 0.18);
-    }
+    const stronger = maximumfit() && await refinephotocontours(revision, 0.58);
     if (revision !== fitrevision) return false;
-    rememberfit(plan);
+    if (stronger) rememberfit(plan);
+    for (const fraction of stronger ? [0.36, 0.22] : [0.4, 0.18]) {
+      const accepted = await refinephotocontours(revision, fraction);
+      if (revision !== fitrevision) return false;
+      if (accepted) rememberfit(plan);
+      else if (!stronger) break;
+    }
   }
   if (imageopaque && plan.length >= 80) {
     statuscopy.textContent = "Smoothing...";

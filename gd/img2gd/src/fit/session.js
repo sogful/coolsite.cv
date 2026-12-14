@@ -219,7 +219,7 @@ async function startfit() {
         keepcontender("finished");
         await fitinkbands(limit, revision);
         if (revision !== fitrevision) return;
-        const best = rankedcontenders()[0];
+        const best = finishedcontender();
         if (best) usevariant(best);
       }
     }

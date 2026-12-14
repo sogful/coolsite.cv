@@ -31,22 +31,27 @@ function usevariant(item) {
   plan = item.objects;
 }
 
-function scorevariant(objects) {
-  if (!scoringview) {
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 320 / Math.max(sourceimage.naturalWidth, sourceimage.naturalHeight));
-    canvas.width = Math.max(1, Math.round(sourceimage.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(sourceimage.naturalHeight * scale));
-    const context = canvas.getContext("2d", {willReadFrequently:true});
-    context.imageSmoothingQuality = "high";
-    context.drawImage(sourceimage, 0, 0, canvas.width, canvas.height);
-    const source = transparentpremultiply(context.getImageData(0, 0, canvas.width, canvas.height).data);
-    scoringview = {canvas, context, source, features:contourfeatures(source, canvas.width)};
-  }
-  const {canvas, context, source, features} = scoringview;
+function variantview(side) {
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, side / Math.max(sourceimage.naturalWidth, sourceimage.naturalHeight));
+  canvas.width = Math.max(1, Math.round(sourceimage.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceimage.naturalHeight * scale));
+  const context = canvas.getContext("2d", {willReadFrequently: true});
+  context.imageSmoothingQuality = "high";
+  context.drawImage(sourceimage, 0, 0, canvas.width, canvas.height);
+  const source = transparentpremultiply(context.getImageData(0, 0, canvas.width, canvas.height).data);
+  return {canvas, context, source, features: contourfeatures(source, canvas.width)};
+}
+
+function measurevariant(objects, {canvas, context, source, features}) {
   drawresult(objects, canvas, true);
   const actual = transparentpremultiply(context.getImageData(0, 0, canvas.width, canvas.height).data);
-  return contourplanerror(source, actual, canvas.width, features).score;
+  return contourplanerror(source, actual, canvas.width, features);
+}
+
+function scorevariant(objects) {
+  scoringview ||= variantview(320);
+  return measurevariant(objects, scoringview).score;
 }
 
 function keepcontender(family, objects = plan) {
@@ -63,19 +68,45 @@ function rankedcontenders() {
   return [...contenders.values()].sort((a,b) => a.score - b.score);
 }
 
-function storevariant() {
+function comparablefit(score, baseline) {
+  return score <= baseline * 1.12 + 0.15;
+}
+
+function finishedcontender() {
+  const winner = rankedcontenders()[0];
+  const texture = contenders.get("texture search");
+  if (!winner || !texture || texture === winner || (!contenders.has("paint") && !contenders.has("photo details"))) return winner;
+  const saved = variantstate();
+  const view = variantview(640);
+  try {
+    usevariant(winner);
+    const smooth = measurevariant(plan, view);
+    usevariant(texture);
+    const detailed = measurevariant(plan, view);
+    const contrastloss = Math.abs(1 - smooth.contrast) - Math.abs(1 - detailed.contrast);
+    if (detailed.contrast > smooth.contrast && contrastloss >= 0.08 && comparablefit(detailed.score, smooth.score)) {
+      contenders.set("smooth fit", winner);
+      return texture;
+    }
+    return winner;
+  } finally {
+    usevariant(saved);
+  }
+}
+
+function storevariant(label = "") {
   if (!plan.length) return;
   const raw = buildsource();
   if (variants.length && raw.objects > objectlimit()) return;
   if (variants.some(item => item.raw === raw.raw)) return;
   const score = scorevariant(plan);
-  if (variants.length && score > variants[0].score * 1.12 + 0.15) return;
-  variants.push({...variantstate(), raw:raw.raw, score});
+  if (!label && variants.length && !comparablefit(score, variants[0].score)) return;
+  variants.push({...variantstate(), raw:raw.raw, score, label});
 }
 
 function showvariants() {
-  variantselect.replaceChildren(...variants.map((_,index) => new Option(
-    index ? String(index) : "original", String(index))));
+  variantselect.replaceChildren(...variants.map((item,index) => new Option(
+    index ? item.label || String(index) : "original", String(index))));
   variantselect.value = String(variantindex);
   variantchoice.hidden = variants.length < 2;
   variantselect.disabled = variantbuilding;
@@ -87,6 +118,12 @@ function openvariants() {
   if (legacyactive || pixelartactive || !plan.length) return;
   storevariant();
   const original = variants[0];
+  for (const label of ["texture search", "smooth fit"]) {
+    const alternate = contenders.get(label);
+    if (!alternate) continue;
+    usevariant(alternate);
+    storevariant(label);
+  }
   for (const item of rankedcontenders()) {
     if (variants.length >= 6) break;
     usevariant(item);
