@@ -1,21 +1,9 @@
+import {dither} from "./dither.js";
 import {selectframes} from "./palettebudget.js";
 import {GIFEncoder as gifencoder, applyPalette as applypalette, quantize} from "./vendor/gifenc.js";
 
-const formats = [
-    [1, 1, 4, false], [1, 1, 8, false], [1, 1, 16, false], [1, 1, 32, false],
-    [2, 2, 8, false], [2, 2, 16, false], [3, 2, 24, false], [3, 3, 12, false], [4, 4, 10, false],
-    [1, 1, 4, true], [1, 1, 8, true], [1, 1, 16, true],
-    [2, 1, 5, true], [2, 1, 10, true], [2, 1, 16, true], [3, 1, 10, true],
-    [2, 2, 8, true], [2, 2, 16, true], [2, 2, 24, true], [3, 3, 12, true],
-    [2, 2, 4, false, true], [2, 2, 7, false, true], [3, 3, 5, false, true],
-    [4, 4, 12, true], [6, 6, 6, true], [8, 8, 3, true],
-];
+const formats = [4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256];
 const brightness = Array.from({length: 256}, (_, index)=>Math.sqrt(index + 6));
-const lowlight = brightness[0];
-const lightrange = brightness[255] - lowlight;
-const curve = Uint8Array.from(brightness, value=>Math.round((value - lowlight) * 255 / lightrange));
-const uncurve = Uint8Array.from(brightness, (_, index)=>Math.round((lowlight + index * lightrange / 255) ** 2 - 6));
-
 /*//////////////////////////////////////////////////////////////////////*/
 
 export function encodeadaptive(frames, input) {
@@ -26,42 +14,25 @@ export function encodeadaptive(frames, input) {
     if (budget < count * 24) return null;
 
     const probe = gifencoder({auto: false});
-    const expanded = new Uint8Array(framearea);
     const choices = [];
-    const candidates = budget / count / framearea > 0.22
-        ? [...formats, [1, 1, 64, true], [1, 1, 128, true], [1, 1, 256, false]]
-        : formats;
     for (let index = 0; index < count; index += 1) {
         const offset = index * framebytes;
         const pixels = frames.slice(offset, offset + framebytes);
         const frame = start + index;
         const delay = (Math.round((frame + 1) * 100 / fps) - Math.round(frame * 100 / fps)) * 10;
-        const samples = new Map();
         const options = [];
         const reference = scorereference(pixels, width);
-        let accents = null;
-        for (const [stepx, stepy, colors, curved, protect] of candidates) {
-            const key = stepx * 16 + stepy;
-            if (!samples.has(key)) samples.set(key, sampleblocks(pixels, width, height, stepx, stepy));
-            const curvedkey = key | 256;
-            if (curved && !samples.has(curvedkey)) samples.set(curvedkey, applycurve(samples.get(key)));
-            const sample = samples.get(curved ? curvedkey : key);
-            const palette = quantize(sample, colors, {format: "rgb444"});
-            if (protect) {
-                accents ??= accentcolors(sample);
-                for (const color of accents) {
-                    if (palette.every(entry=>(entry[0] - color[0]) ** 2 + (entry[1] - color[1]) ** 2 + (entry[2] - color[2]) ** 2 > 500)) palette.push(color);
-                }
-            }
-            const mapping = applypalette(sample, palette, "rgb444");
-            const indices = stepx === 1 && stepy === 1 ? mapping : expandblocks(mapping, expanded, width, height, stepx, stepy);
-            const colorsrgb = curved ? palette.map(color=>color.map(channel=>uncurve[channel])) : palette;
-            const error = paletteerror(pixels, indices, colorsrgb, reference, width);
+        const lightdither = dither(pixels, width, 8);
+        const strongdither = dither(pixels, width, 16);
+        for (const colors of formats) {
+            const palette = quantize(pixels, colors, {format: "rgb565"});
+            const indices = applypalette(colors <= 16 ? strongdither : lightdither, palette, "rgb565");
+            const error = paletteerror(pixels, indices, palette, reference, width);
             probe.reset();
-            probe.writeFrame(indices, width, height, {palette: colorsrgb, delay, dispose: 1, colorDepth: Math.max(2, Math.ceil(Math.log2(colorsrgb.length)))});
+            probe.writeFrame(indices, width, height, {palette, delay, dispose: 1, colorDepth: Math.max(2, Math.ceil(Math.log2(palette.length)))});
             const size = probe.bytesView().length;
             if (size > budget || options.some(option=>option.size <= size && option.error <= error)) continue;
-            options.push({frame: probe.bytes(), size, error, colors: colorsrgb.length});
+            options.push({frame: probe.bytes(), size, error, colors: palette.length});
         }
 
         options.sort((first, second)=>first.size - second.size || first.error - second.error);
@@ -104,79 +75,6 @@ function packframes(selected, width, height) {
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-
-function sampleblocks(pixels, width, height, stepx, stepy) {
-    if (stepx === 1 && stepy === 1) return pixels;
-    const sample = new Uint8Array(Math.ceil(width / stepx) * Math.ceil(height / stepy) * 4);
-    let offset = 0;
-    for (let top = 0; top < height; top += stepy) {
-        const bottom = Math.min(top + stepy, height);
-        for (let left = 0; left < width; left += stepx) {
-            const right = Math.min(left + stepx, width);
-            const area = (right - left) * (bottom - top);
-            let red = 0, green = 0, blue = 0;
-            for (let row = top; row < bottom; row += 1) {
-                let index = (row * width + left) * 4;
-                for (let column = left; column < right; column += 1, index += 4) {
-                    red += pixels[index];
-                    green += pixels[index + 1];
-                    blue += pixels[index + 2];
-                }
-            }
-            sample[offset++] = Math.round(red / area);
-            sample[offset++] = Math.round(green / area);
-            sample[offset++] = Math.round(blue / area);
-            sample[offset++] = 255;
-        }
-    }
-    return sample;
-}
-
-function applycurve(pixels) {
-    const converted = pixels.slice();
-    for (let index = 0; index < converted.length; index += 4) {
-        converted[index] = curve[converted[index]];
-        converted[index + 1] = curve[converted[index + 1]];
-        converted[index + 2] = curve[converted[index + 2]];
-    }
-    return converted;
-}
-
-function expandblocks(mapping, expanded, width, height, stepx, stepy) {
-    let index = 0;
-    for (let top = 0; top < height; top += stepy) {
-        const row = top * width;
-        for (let left = 0; left < width; left += stepx) {
-            expanded.fill(mapping[index++], row + left, row + Math.min(left + stepx, width));
-        }
-        for (let offset = 1; offset < stepy && top + offset < height; offset += 1) {
-            expanded.copyWithin(row + offset * width, row, row + width);
-        }
-    }
-    return expanded;
-}
-
-function accentcolors(pixels) {
-    const bins = Array.from({length: 7}, ()=>[0, 0, 0, 0]);
-    for (let offset = 0; offset < pixels.length; offset += 4) {
-        const red = pixels[offset], green = pixels[offset + 1], blue = pixels[offset + 2];
-        const high = Math.max(red, green, blue), low = Math.min(red, green, blue);
-        const spread = high - low;
-        let group = 6;
-        if (spread >= 32 && high >= 104) {
-            const hue = high === red ? (green - blue) / spread
-                : high === green ? 2 + (blue - red) / spread : 4 + (red - green) / spread;
-            group = (Math.round(hue) + 6) % 6;
-        } else if (low < 207) continue;
-        const bin = bins[group];
-        bin[0] += red;
-        bin[1] += green;
-        bin[2] += blue;
-        bin[3] += 1;
-    }
-    const minimum = Math.max(3, Math.round(pixels.length * 0.00011));
-    return bins.filter(bin=>bin[3] >= minimum).map(bin=>bin.slice(0, 3).map(sum=>Math.round(sum / bin[3])));
-}
 
 function scorereference(pixels, width) {
     const count = Math.ceil(pixels.length / 44);
