@@ -33,9 +33,6 @@
     margin: 0 0 16px; line-height: 1;
     max-width: 100%;
 }
-.darklogo .toollogo, .dark .toollogo {
-    filter: brightness(0) invert(1);
-}
 .toolbar .toolheading {
     margin: 0;
 }
