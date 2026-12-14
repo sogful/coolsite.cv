@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>apk toolbox</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="stylesheet" href="../base.css">
+    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="../branding.css">
+</head>
+<body>
+    <main class="tool">
+        <h1 class="toolheading">apk toolbox</h1>
+        <div class="intake row">
+            <label>APK <input class="apkinput" type="file" accept=".apk,application/vnd.android.package-archive"></label>
+            <span class="filename hint"></span>
+        </div>
+
+        <p class="status hint" role="status"></p>
+        <p class="error" role="alert" hidden></p>
+
+        <section class="workspace" hidden>
+            <nav class="tabs">
+                <button class="btn tab selected" type="button" data-tab="overview" aria-pressed="true">overview</button>
+                <button class="btn tab" type="button" data-tab="metadata" aria-pressed="false">metadata</button>
+                <button class="btn tab" type="button" data-tab="patch" aria-pressed="false">patch</button>
+                <button class="btn tab" type="button" data-tab="contents" aria-pressed="false">contents</button>
+                <button class="btn tab" type="button" data-tab="dumps" aria-pressed="false">analysis</button>
+            </nav>
+            <div class="downloadarea" hidden></div>
+
+            <section class="panel" data-panel="overview">
+                <dl class="summary"></dl>
+                <h2>compatibility</h2>
+                <ul class="findings"></ul>
+            </section>
+
+            <section class="panel" data-panel="metadata" hidden>
+                <form class="metadataform" novalidate>
+                    <fieldset>
+                        <legend>package identity</legend>
+                        <label>application label <input class="labelvalue" type="text" maxlength="160"></label>
+                        <label>version name <input class="versionname" type="text" maxlength="160"></label>
+                        <label>version code <input class="versioncode" type="number" min="1" max="2147483647"></label>
+                        <label>package name <input class="packagename" type="text" readonly></label>
+                    </fieldset>
+                    <fieldset>
+                        <legend>Android platform</legend>
+                        <label>minimum SDK <input class="minsdk" type="number" min="18" max="10000"></label>
+                        <label>target SDK <input class="targetsdk" type="number" min="1" max="10000"></label>
+                        <label>compile SDK <input class="compilesdk" type="text" readonly></label>
+                    </fieldset>
+                    <div class="actionrow">
+                        <button class="btn save-metadata" type="submit" disabled>build signed APK</button>
+                        <span class="fieldnote hint">a new signature prevents installing this over the original app.</span>
+                    </div>
+                </form>
+                <details class="manifestdetails">
+                    <summary>manifest details</summary>
+                    <div class="details"></div>
+                </details>
+            </section>
+
+            <section class="panel" data-panel="patch" hidden>
+                <form class="patchform">
+                    <label class="checkrow"><input class="setnative" type="checkbox" checked> extract native libraries on install</label>
+                    <label class="checkrow"><input class="fixexported" type="checkbox"> set missing exported flags</label>
+                    <label class="targetrow">target SDK <input class="patchtarget" type="number" min="1" max="10000" placeholder="unchanged"></label>
+                    <ul class="patchpreview"></ul>
+                    <div class="actionrow">
+                        <button class="btn build-patch" type="submit" disabled>build signed APK</button>
+                        <span class="fieldnote hint">a new signature prevents installing this over the original app.</span>
+                    </div>
+                </form>
+                <details class="manifestdetails">
+                    <summary>Morphe catalog</summary>
+                    <form class="catalogform">
+                        <label>GitHub repository <input class="catalogurl" type="url" required placeholder="https://github.com/owner/repo"></label>
+                        <button class="btn" type="submit">check catalog</button>
+                    </form>
+                    <p class="catalogstatus" role="status">checks package matches. use Morphe to apply bundle patches.</p>
+                    <ul class="catalogmatches"></ul>
+                </details>
+            </section>
+
+            <section class="panel" data-panel="contents" hidden>
+                <div class="contenttools">
+                    <label>filter files <input class="contentfilter" type="search" autocomplete="off"></label>
+                    <span class="contentcount"></span>
+                </div>
+                <div class="tablewrap">
+                    <table>
+                        <thead><tr><th>path</th><th>type</th><th>size</th><th>notes</th></tr></thead>
+                        <tbody class="filelist"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel" data-panel="dumps" hidden>
+                <div class="dumpactions">
+                    <button class="btn download-report" type="button" disabled>download analysis report</button>
+                    <button class="btn download-resources" type="button" disabled>download resource bundle</button>
+                </div>
+                <div class="dumpresults"></div>
+            </section>
+        </section>
+    </main>
+    <script type="module" src="index.js"></script>
+</body>
+</html>

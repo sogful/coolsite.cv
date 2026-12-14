@@ -1,0 +1,163 @@
+.toolheading {
+    font-size: 32px; line-height: 1.2;
+}
+
+.intake, .tabs, .downloadarea, .actionrow, .contenttools, .dumpactions {
+    display: flex; flex-wrap: wrap;
+    align-items: center; gap: .45em .75em;
+}
+
+.apkinput {
+    min-width: 0; max-width: 100%;
+}
+
+.intake label {
+    min-width: 0; flex-wrap: wrap;
+}
+
+.status, .error {
+    margin: .55em 0; overflow-wrap: anywhere;
+}
+
+.status:empty {margin: 0}
+.error {color: #922726}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.workspace {
+    margin-top: 1em;
+}
+
+.tabs {
+    padding-bottom: .55em; border-bottom: 1px solid #ccc;
+}
+
+.tab.selected {
+    border-color: #555; background: #eee;
+}
+
+.panel, .downloadarea {
+    margin-top: .85em;
+}
+
+.panel h2 {
+    margin: .85em 0 .35em; font-size: 1.12em;
+}
+
+.summary {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .4em 1em; margin: 0;
+}
+
+.summaryrow {
+    min-width: 0; overflow-wrap: anywhere;
+}
+
+.summary dt {
+    font-size: .85em; color: #666;
+}
+
+.summary dd {
+    margin: 0; font-weight: 600;
+}
+
+.findings {
+    margin: 0; padding-left: 1.25em;
+}
+
+.findings li + li {margin-top: .2em}
+.findings .warning {color: #7b4719}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+form {
+    display: grid; gap: .75em;
+}
+
+fieldset {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .65em 1em; margin: 0;
+    min-width: 0; padding: .75em;
+    border: 1px solid #bbb;
+}
+
+legend {
+    padding: 0 .3em; font-weight: 600;
+}
+
+fieldset label, .contenttools label {
+    display: grid; gap: .2em;
+}
+
+input:not([type="checkbox"]), label {
+    min-width: 0;
+}
+
+input[readonly] {color: #666}
+.targetrow input {width: 8em}
+
+.checkrow {
+    width: fit-content; align-items: baseline;
+}
+
+.fieldnote {
+    flex: 1; min-width: min(100%, 13rem);
+}
+
+.patchpreview {
+    margin: 0; padding-left: 1.25em;
+    overflow-wrap: anywhere;
+}
+
+.patchpreview:empty {display: none}
+
+.manifestdetails {margin-top: 1em}
+summary {cursor: pointer}
+
+.metadatagroup th {
+    width: 36%; overflow-wrap: anywhere;
+}
+
+.metadatagroup table {table-layout: fixed}
+.metadatagroup td {overflow-wrap: anywhere}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.contenttools {margin-bottom: .55em}
+.contentcount {color: #666}
+
+.tablewrap {
+    max-width: 100%; overflow: auto;
+}
+
+table {
+    width: 100%; border-collapse: collapse;
+    text-align: left;
+}
+
+th, td {
+    padding: .35em .55em; border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+td:first-child {
+    min-width: 11em; overflow-wrap: anywhere;
+}
+
+.dumpresults {
+    display: grid; gap: .55em;
+    margin-top: .75em;
+}
+
+.dumpcard {
+    padding: .55em 0; border-top: 1px solid #ddd;
+}
+
+.dumpcard pre {
+    max-height: 20em; overflow: auto;
+    margin: .35em 0 0; padding: .5em;
+    background: #f5f5f5; font-size: .85em;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+[hidden] {display: none !important}
