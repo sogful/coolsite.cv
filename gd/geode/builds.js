@@ -12,21 +12,6 @@ const binaries = {
   ios: ["ios", ".ios.dylib"]
 };
 
-const ports = [
-  {
-    id: "hbg1010.orbfix",
-    version: "1.0.5",
-    outputversion: "1.0.6",
-    game: "2.2091",
-    platform: "win",
-    size: 294011,
-    hash: "0ceaa41108f0d2c3f2552a45dd998f7ea099f502acab17685fab3f6379264e8a",
-    sdk: "6.0.0",
-    file: "ports/hbg1010.orbfix.geode",
-    source: "ports/orbfix-source.zip"
-  }
-];
-
 /*//////////////////////////////////////////////////////////////////////*/
 
 function sdkmatches(sdk, game) {
@@ -61,16 +46,6 @@ export function downloadurl(build) {
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
-
-export async function sourceport(file, mod, game, platform) {
-  const possible = ports.filter(port => port.id === mod.id && port.version === mod.version.replace(/^v/i, "") &&
-    port.game === game && port.platform === platform && port.size === file.size);
-  if (!possible.length || !crypto.subtle) return null;
-
-  const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  const hash = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
-  return possible.find(port => port.hash === hash) ?? null;
-}
 
 export function sourcelink(value) {
   try {

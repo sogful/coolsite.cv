@@ -12,7 +12,6 @@
 }
 
 .converter header { margin-block-end: 24px; }
-.converter .back { color: #d9ecff; font-size: .9rem; }
 
 .converter h1 {
   margin: 12px 0 0;
@@ -33,45 +32,52 @@
   gap: 14px; margin-block-end: 18px;
 }
 
-.field {
-  display: grid; gap: 5px;
-  min-inline-size: 0;
+.fieldlabel {
+  display: grid; gap: 4px;
+  min-inline-size: 0; font-size: var(--gdreadsize);
 }
 
-.field select {
-  inline-size: 100%; min-block-size: 44px;
-  padding: 6px 8px;
+.fieldlabel .optionvalue { font-size: min(var(--gdlabelsize), 1.375rem); }
+
+.game .official,
+.game:has(.official:checked) + .optionstepper .optionvalue {
+  text-decoration: underline solid currentColor; text-underline-offset: .12em;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.uploadrow {
+  display: flex; align-items: center;
+  padding-inline-end: 4px; border-radius: 20px;
+  background: #6c3c25; border: 1px solid #4a2517;
+}
+
+.uploadrow:has(.dragging, :focus-visible) {
+  outline: 2px solid #fff; outline-offset: 1px;
 }
 
 .dropzone {
-  position: relative; display: grid;
-  justify-items: center; align-content: center;
-  padding: 20px 12px; min-block-size: 155px;
-  cursor: var(--gdactioncursor); text-align: center;
-}
-
-.dropzone:focus-within, .dropzone.dragging {
-  outline: 2px solid var(--gdfocus); outline-offset: 2px;
+  position: relative; flex: 1;
+  min-block-size: max(40px, 1.67em);
+  display: flex; align-items: center;
+  padding: 5px 9px;
+  min-inline-size: 0; cursor: var(--gdactioncursor);
 }
 
 .filepicker {
   position: absolute; inset: 0;
-  inline-size: 100%; block-size: 100%;
-  opacity: 0; cursor: var(--gdactioncursor);
+  inline-size: 100%; opacity: 0;
+  cursor: var(--gdactioncursor); outline: none;
 }
 
-.upload-icon {
-  inline-size: 38px; block-size: 38px;
-  margin-block-end: 8px;
+.droptitle {
+  display: flex; align-items: baseline;
+  gap: 0 .3em; max-inline-size: 100%;
 }
 
-.drop-title {
-  color: #ffdf68; font-size: var(--gdlabelsize);
-}
-
-.converter .hint {
-  margin-block-start: 10px;
-  color: var(--gdmuted); font-size: .9rem;
+.filecaption {
+  overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-inline-size: 0;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -112,6 +118,27 @@
 
 .actions:not(:empty) { margin-block-start: 8px; }
 .actions a:not(.gdbutton) { color: #ffdf83; font-size: .9em; }
+
+.converter .supportnote {
+  margin-top: 10px; font-size: .9rem;
+}
+
+.message { white-space: pre-wrap; }
+.candidate {
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 10px;
+  width: 100%;
+}
+.candidate a { text-align: left; }
+.candidate button { flex-shrink: 0; }
+.repository {
+  display: grid; gap: 4px;
+  flex: 1 1 240px; min-width: 0;
+}
+.repourl {
+  min-width: 0; padding: 7px;
+  cursor: text; font-size: 1rem;
+}
 
 @media (max-width: 500px) {
   .targets { grid-template-columns: minmax(0, 1fr); }

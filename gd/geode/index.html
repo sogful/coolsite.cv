@@ -10,30 +10,32 @@
   <link rel="stylesheet" href="../src/lettering.css">
   <link rel="stylesheet" href="../src/theme.css">
   <link rel="stylesheet" href="../src/controls.css">
+  <link rel="stylesheet" href="../src/options.css">
   <link rel="stylesheet" href="style.css">
   <script src="../src/global.js" defer></script>
   <script src="../src/lettering.js" defer></script>
+  <script src="../src/options.js" defer></script>
+  <script src="../../assets/static/js/jszip.js" defer></script>
   <script type="module" src="app.js"></script>
 </head>
 <body class="gdtheme geodepage">
   <main class="converter">
     <header>
-      <a class="back" href="../">← gd tools</a>
-      <h1><oxygene>Geode mods</oxygene></h1>
+      <h1><oxygene>mod converter</oxygene></h1>
     </header>
 
     <section class="gdpane inputpanel">
       <div class="targets">
-        <label class="field">
-          <span>target game version</span>
+        <div class="fieldlabel">
+          <span class="optionlabel">target game version</span>
           <select class="gdinput game">
             <option value="2.2091">2.2091 (Geode v6)</option>
             <option value="2.2081">2.2081 (Geode v5)</option>
             <option value="2.2074">2.2074 (Geode v4)</option>
           </select>
-        </label>
-        <label class="field">
-          <span>platform</span>
+        </div>
+        <div class="fieldlabel">
+          <span class="optionlabel">platform</span>
           <select class="gdinput platform">
             <option value="win">Windows</option>
             <option value="android64">Android 64-bit</option>
@@ -42,15 +44,18 @@
             <option value="mac-intel">macOS (Intel)</option>
             <option value="ios">iOS</option>
           </select>
-        </label>
+        </div>
       </div>
 
-      <label class="dropzone gdwell">
-        <input class="filepicker" type="file" multiple accept=".geode">
-        <span class="upload-icon" aria-hidden="true"></span>
-        <span class="drop-title">drop .geode files here</span>
-        <span>or choose files</span>
-      </label>
+      <div class="uploadrow">
+        <label class="dropzone">
+          <input class="filepicker" type="file" multiple accept=".geode">
+          <span class="droptitle">
+            <span class="filecaption">click to choose .geode files...</span>
+          </span>
+        </label>
+      </div>
+      <p class="supportnote" hidden>underlined versions have a matching build for every selected mod.</p>
     </section>
 
     <section class="results" hidden>
