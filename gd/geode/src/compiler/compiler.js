@@ -1,3 +1,5 @@
+import {meter, readbytes} from "./progress.js";
+
 const tools = "https://raw.githubusercontent.com/nwdxlgzs/clang-18.wasm/46506aeb4c6d2afe206fc54738938a754c542055/";
 const checksums = {
   "clang.js": "HPzve5/Ux0HuayHTxmKcyTRbW0WCZ+u5o7Luej50EGM=",
@@ -6,31 +8,39 @@ const checksums = {
   "lld.wasm": "1kN9a4A2y+t6HLVLvUBHtRyEq6NQm07ilI9oJoveZkk="
 };
 
-export async function download(name, signal) {
+const sizes = {"clang.js": 73841, "clang.wasm": 63461223, "lld.js": 71310, "lld.wasm": 41135647};
+export const toolsize = Object.values(sizes).reduce((sum, value) => sum + value, 0);
+
+async function download(name, signal, update) {
   const response = await fetch(tools + name, {
     signal,
-    integrity: "sha256-" + checksums[name],
     cache: "force-cache",
     credentials: "omit",
     referrerPolicy: "no-referrer"
   });
   if (!response.ok) throw new Error(`could not load ${name} (HTTP ${response.status}).`);
-  return response.arrayBuffer();
+  const bytes = await readbytes(response, name, sizes[name], update);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== checksums[name]) {
+    throw new Error("converter download failed verification..");
+  }
+  return bytes;
+}
+
+export function downloadtools(signal, update) {
+  return Promise.all(["clang", "lld"].map(tool =>
+    Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal, update)))
+  ));
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function run(tool, input, signal, progress) {
+async function run(tool, [script, binary], input, signal, progress) {
   const compiling = tool === "clang";
-  progress(compiling ? "loading converter (99.9mb)" : "preparing mod");
   const timeout = AbortSignal.timeout(180000);
   const scoped = AbortSignal.any([signal, timeout]);
-  const [script, binary] = await Promise.all([
-    download(tool + ".js", scoped),
-    download(tool + ".wasm", scoped)
-  ]);
   scoped.throwIfAborted();
-  progress(compiling ? "converting mod" : "finishing conversion");
+  progress("converting mod", compiling ? 0 : 1, 2, "steps");
   const worker = new Worker(new URL("./compilerworker.js", import.meta.url));
   try {
     return await new Promise((resolve, reject) => {
@@ -51,6 +61,10 @@ async function run(tool, input, signal, progress) {
 }
 
 export async function compile(source, signal, progress) {
-  const object = await run("clang", source, signal, progress);
-  return run("lld", object, signal, progress);
+  const scoped = AbortSignal.any([signal, AbortSignal.timeout(180000)]);
+  const [clang, lld] = await downloadtools(scoped, meter(progress, toolsize));
+  const object = await run("clang", clang, source, signal, progress);
+  const output = await run("lld", lld, object, signal, progress);
+  progress("converting mod", 2, 2, "steps");
+  return output;
 }

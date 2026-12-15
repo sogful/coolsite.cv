@@ -1,19 +1,23 @@
+import {meter, readbytes} from "./progress.js";
 import {cache} from "./packagecache.js";
 
 const packages = [
   {
     title: "file 1 (2.0mb)",
     file: "Headers",
+    size: 2115703,
     group: "45d3b8dd-bced-4b37-9974-142f748d710c",
     hash: "bf77970fe0291576546b5089c5be421d82f43f418cfd389459c663661fa519ce"
   },
   {
     title: "file 2 (26.3mb)",
     file: "x64.Store",
+    size: 27596384,
     group: "c7871b7c-d9a2-422b-b9e4-1e305dabac56",
     hash: "df3f82e823146735ebd89b37a41910a77d6b0051fc71c316ea1cff8ff699afc6"
   }
 ];
+export const runtimesize = packages.reduce((sum, item) => sum + item.size, 0);
 const prefix = "Contents/VC/Tools/MSVC/14.44.35207/";
 const required = ["msvcrt", "msvcprt", "vcruntime", "oldnames", "delayimp", "legacy_stdio_definitions", "concrt"];
 const local = new Map();
@@ -29,7 +33,7 @@ function downloadurl({group, hash, file}) {
   return `https://download.visualstudio.microsoft.com/download/pr/${group}/${hash}/Microsoft.VC.14.44.17.14.CRT.${file}.base.vsix`;
 }
 
-async function prepare(item, signal) {
+async function prepare(item, signal, update) {
   const {hash} = item;
   if (local.has(hash)) return;
   const saved = await cache(hash).catch(() => null);
@@ -45,7 +49,7 @@ async function prepare(item, signal) {
     credentials: "omit", referrerPolicy: "no-referrer"
   });
   if (!response.ok) return;
-  const bytes = await response.arrayBuffer();
+  const bytes = await readbytes(response, hash, item.size, update);
   if (await digest(bytes) !== hash) return;
   signal.throwIfAborted();
   local.set(hash, bytes);
@@ -144,11 +148,16 @@ function promptfiles(signal, progress) {
 
 let pending;
 
-async function load(signal, progress) {
-  progress("preparing converter");
-  await Promise.allSettled(packages.map(item => prepare(item, signal)));
+async function load(signal, progress, update) {
+  await Promise.allSettled(packages.map(async item => {
+    await prepare(item, signal, update);
+    if (local.has(item.hash)) update(item.hash, item.size);
+  }));
   signal.throwIfAborted();
-  if (local.size !== packages.length) await promptfiles(signal, progress);
+  if (local.size !== packages.length) {
+    await promptfiles(signal, progress);
+    for (const item of packages) update(item.hash, item.size);
+  }
   signal.throwIfAborted();
   const [includes, libs] = await Promise.all(packages.map(item => JSZip.loadAsync(local.get(item.hash))));
   const headers = new Map();
@@ -167,10 +176,15 @@ async function load(signal, progress) {
   return {headers, libraries};
 }
 
-export function msvc(signal, progress) {
+export function msvc(signal, progress, update = meter(progress, runtimesize)) {
   signal.throwIfAborted();
-  if (pending && !pending.signal.aborted) return pending.promise;
-  const promise = load(signal, progress);
+  if (pending && !pending.signal.aborted) {
+    return pending.promise.then(result => {
+      for (const item of packages) update(item.hash, item.size);
+      return result;
+    });
+  }
+  const promise = load(signal, progress, update);
   pending = {signal, promise};
   promise.catch(() => {
     if (pending?.promise === promise) pending = null;

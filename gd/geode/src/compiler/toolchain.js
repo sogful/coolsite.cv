@@ -1,4 +1,5 @@
-import {download} from "./compiler.js";
+import {downloadtools, toolsize} from "./compiler.js";
+import {meter} from "./progress.js";
 
 const decoder = new TextDecoder();
 const flags = [
@@ -15,10 +16,19 @@ const flags = [
   ].map(name => "-I/" + name)
 ];
 
-export async function unpack(url, signal) {
+export async function unpack(url, signal, update, size) {
   const response = await fetch(url, {signal});
   if (!response.ok) throw new Error("could not download " + url);
-  const data = await response.arrayBuffer();
+  let received = 0;
+  const stream = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.length;
+      update?.(url.href, Math.min(received, size));
+      controller.enqueue(chunk);
+    }
+  }));
+  const data = await new Response(stream).arrayBuffer();
+  update?.(url.href, size);
   const magic = new DataView(data).getUint16(0);
   const bytes = magic === 0x1f8b
     ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
@@ -44,10 +54,6 @@ const tools = new Map();
 
 async function invoke(program, args, files, output, signal) {
   const tool = program === "clang" ? "clang" : "lld";
-  if (!tools.has(tool)) {
-    const [script, bytes] = await Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal)));
-    tools.set(tool, [script, await WebAssembly.compile(bytes)]);
-  }
   const [script, binary] = tools.get(tool);
   const worker = new Worker(new URL("./nativeworker.js", import.meta.url));
   const scoped = AbortSignal.any([signal, AbortSignal.timeout(300000)]);
@@ -79,28 +85,48 @@ export async function precompile(headers, signal) {
 let cached;
 
 async function setup(signal, progress) {
-  const {msvc} = await import("./msvc.js");
-  const {windows} = await import("./windows.js");
-  const runtime = await msvc(signal, progress);
-  progress("loading converter");
-  const [system, headers, libraries] = await Promise.all([
-    windows(signal, progress),
-    unpack(new URL("../../runtime/sdk.gz", import.meta.url), signal),
-    unpack(new URL("../../runtime/libs.gz", import.meta.url), signal)
-  ]);
+  const {msvc, runtimesize} = await import("./msvc.js");
+  const {windows, windowssize} = await import("./windows.js");
+  const sdksize = 3324433;
+  const libsize = 6765330;
+  const update = meter(progress, runtimesize + windowssize + sdksize + libsize + toolsize);
+  const runtime = await msvc(signal, progress, update);
+  const controller = new AbortController();
+  const scoped = AbortSignal.any([signal, controller.signal]);
+  const [system, headers, libraries, programs] = await Promise.all([
+    windows(scoped, progress, update),
+    unpack(new URL("../../runtime/sdk.gz", import.meta.url), scoped, update, sdksize),
+    unpack(new URL("../../runtime/libs.gz", import.meta.url), scoped, update, libsize),
+    downloadtools(scoped, update)
+  ]).catch(error => {
+    controller.abort();
+    throw error;
+  });
+
+  const step = current => progress("preparing converter", current, 5, "steps");
+  step(0);
+  for (const [index, program] of ["clang", "lld"].entries()) {
+    signal.throwIfAborted();
+    const [script, bytes] = programs[index];
+    tools.set(program, [script, await WebAssembly.compile(bytes)]);
+    programs[index] = null;
+    step(index + 1);
+  }
   for (const sdk of [system, runtime]) {
     for (const [path, bytes] of sdk.headers) headers.set(path, bytes);
     for (const [path, bytes] of sdk.libraries) libraries.set(path, bytes);
   }
+  step(3);
   const {cache} = await import("./packagecache.js");
   const key = "pch-18.1.8-geode6-22091-1";
   let pch = await cache(key).catch(() => null);
+  step(4);
   if (!(pch instanceof Uint8Array) || decoder.decode(pch.subarray(0, 4)) !== "CPCH") {
-    progress("finishing setup");
     pch = await precompile(headers, signal);
     await cache(key, pch).catch(() => {});
   }
   headers.set("common.pch", pch);
+  step(5);
   return {headers, libraries};
 }
 
@@ -116,16 +142,18 @@ export async function nativebuild(project, api, sources, signal, progress) {
   for (const name of api.headers.keys()) extra.add("-I/deps/" + name.split("/")[0] + "/include");
   for (const [index, source] of sources.entries()) {
     const output = "out/" + index + ".obj";
-    progress("converting (" + (index + 1) + "/" + sources.length + ")");
+    progress("converting mod", index, sources.length + 1, "steps");
     const args = [...flags, ...extra, "-include-pch", "/common.pch", "-include", "/project/build.hpp",
       "-emit-obj", "-x", "c++", "/project/" + source, "-o", "/" + output];
     const object = await invoke("clang", args, headers, output, signal);
     libraries.set(output, object.output);
   }
 
-  progress("finishing conversion");
+  progress("converting mod", sources.length, sources.length + 1, "steps");
   const output = "out/" + api.manifest.id + ".dll";
   const args = ["/dll", "/machine:x64", "/incremental:no", "/opt:ref", "/opt:icf", "/libpath:lib",
     "/out:" + output, "/implib:out/mod.lib", ...libraries.keys()];
-  return invoke("lld-link", args, libraries, output, signal);
+  const result = await invoke("lld-link", args, libraries, output, signal);
+  progress("converting mod", sources.length + 1, sources.length + 1, "steps");
+  return result;
 }

@@ -1,3 +1,4 @@
+import {meter, readbytes} from "./progress.js";
 import {cache} from "./packagecache.js";
 
 const includes = [
@@ -139,6 +140,7 @@ const libs = [
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+export const windowssize = [...includes, ...libs].reduce((sum, [start, end]) => sum + end - start + 1, 0);
 const decoder = new TextDecoder();
 
 async function matches(bytes, hash) {
@@ -146,7 +148,7 @@ async function matches(bytes, hash) {
   return btoa(String.fromCharCode(...new Uint8Array(digest))) === hash;
 }
 
-async function download(arch, [start, end, hash], signal) {
+async function download(arch, [start, end, hash], signal, update) {
   const saved = await cache(hash).catch(() => null);
   if (saved instanceof ArrayBuffer && await matches(saved, hash)) return saved;
   const name = "microsoft.windows.sdk.cpp" + arch;
@@ -165,8 +167,8 @@ async function download(arch, [start, end, hash], signal) {
         await response.body?.cancel();
         throw new Error("could not download part of the Windows SDK (HTTP " + response.status + ").");
       }
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== end - start + 1 || !await matches(bytes, hash)) {
+      const bytes = await readbytes(response, hash, end - start + 1, update);
+      if (!await matches(bytes, hash)) {
         throw new Error("the Windows SDK download failed verification.");
       }
       await cache(hash, bytes).catch(() => {});
@@ -196,7 +198,7 @@ async function extract(buffer, offset, files) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function load(signal, progress) {
+async function load(signal, update) {
   const headers = new Map();
   const libraries = new Map();
   const jobs = [
@@ -206,19 +208,17 @@ async function load(signal, progress) {
   const queue = jobs.values();
   const controller = new AbortController();
   const active = AbortSignal.any([signal, controller.signal]);
-  let count = 0;
   async function run() {
     for (const [range, arch, files] of queue) {
-      const bytes = await download(arch, range, active);
+      const bytes = await download(arch, range, active, update);
+      update(range[2], bytes.byteLength);
       for (const offset of range[3]) {
         active.throwIfAborted();
         await extract(bytes, offset, files);
       }
-      progress(`loading converter (${++count}/${jobs.length})`);
     }
   }
   try {
-    progress("loading converter (7.7mb on first use)");
     await Promise.all(Array.from({length: 5}, run));
     return {headers, libraries};
   } finally {
@@ -228,10 +228,14 @@ async function load(signal, progress) {
 
 let pending;
 
-export async function windows(signal, progress) {
+export async function windows(signal, progress, update = meter(progress, windowssize)) {
   signal.throwIfAborted();
-  if (pending && !pending.signal.aborted) return pending.promise;
-  const promise = load(signal, progress);
+  if (pending && !pending.signal.aborted) {
+    const result = await pending.promise;
+    for (const [start, end, hash] of [...includes, ...libs]) update(hash, end - start + 1);
+    return result;
+  }
+  const promise = load(signal, update);
   pending = {signal, promise};
   try {
     return await promise;
