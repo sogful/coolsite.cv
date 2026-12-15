@@ -25,7 +25,6 @@
             <nav class="tabs">
                 <button class="btn tab selected" type="button" data-tab="overview" aria-pressed="true">overview</button>
                 <button class="btn tab" type="button" data-tab="patch" aria-pressed="false">patch</button>
-                <button class="btn tab" type="button" data-tab="morphe" aria-pressed="false">Morphe</button>
                 <button class="btn tab" type="button" data-tab="contents" aria-pressed="false">contents</button>
                 <button class="btn tab" type="button" data-tab="dumps" aria-pressed="false">analysis</button>
             </nav>
@@ -71,18 +70,6 @@
                         <span class="fieldnote hint">a new signature prevents installing this over the original app.</span>
                     </div>
                 </form>
-            </section>
-
-            <section class="panel" data-panel="morphe" hidden>
-                <div class="manifestdetails">
-                    <form class="catalogform">
-                        <label>GitHub repository <input class="catalogurl" type="url" required value="https://github.com/MorpheApp/morphe-patches"></label>
-                        <button class="btn" type="submit">check catalog</button>
-                    </form>
-                    <p class="catalogstatus" role="status">load the official catalog or enter another GitHub repository.</p>
-                    <ul class="catalogmatches"></ul>
-                    <a href="https://github.com/MorpheApp/morphe-manager/releases">open Morphe releases to apply patches</a>
-                </div>
             </section>
 
             <section class="panel" data-panel="contents" hidden>

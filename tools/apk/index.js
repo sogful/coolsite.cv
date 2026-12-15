@@ -408,9 +408,6 @@ async function build(edits) {
 
 document.querySelectorAll(".tab").forEach(button => button.addEventListener("click", () => {
     if (button.dataset.tab === "dumps" && session) renderDumps();
-    if (button.dataset.tab === "morphe" && !query(".catalogmatches").children.length) {
-        query(".catalogform").requestSubmit();
-    }
     document.querySelectorAll(".tab").forEach(item => {
         const selected = item === button;
         item.classList.toggle("selected", selected);
@@ -432,7 +429,6 @@ fileInput.addEventListener("change", async () => {
     modified = false;
     folder = "";
     contentfilter.value = "";
-    query(".catalogurl").dispatchEvent(new Event("input"));
     if (!/\.apk$/i.test(file.name)) {
         showError("choose an APK file.");
         filename.textContent = "";
@@ -531,59 +527,3 @@ resourcesButton.addEventListener("click", () => {
 });
 
 window.addEventListener("pagehide", () => {clearDownload(); closepreview();});
-
-/*//////////////////////////////////////////////////////////////////////*/
-
-query(".catalogform").addEventListener("submit", async event => {
-    event.preventDefault();
-    const selected = session;
-    if (!selected || query(".catalogurl").disabled) return;
-    const status = query(".catalogstatus");
-    const results = query(".catalogmatches");
-    const button = event.currentTarget.querySelector(".btn");
-    const input = query(".catalogurl");
-    input.disabled = true;
-    results.replaceChildren();
-    status.textContent = "loading catalog";
-    button.disabled = true;
-    try {
-        const url = new URL(input.value.trim());
-        const repo = url.pathname.match(/^\/([\w.-]+\/[\w.-]+)(?:\/releases(?:\/[^?#]*)?)?\/?$/);
-        if (url.origin !== "https://github.com" || !repo) throw new Error("enter a GitHub repository URL.");
-        const base = "https://api.github.com/repos/" + repo[1];
-        const repository = await fetch(base, {signal: AbortSignal.timeout(12000)});
-        if (!repository.ok) throw new Error("could not open the GitHub repository.");
-        const branch = encodeURIComponent((await repository.json()).default_branch);
-        const response = await fetch("https://raw.githubusercontent.com/" + repo[1] + "/" + branch + "/patches-list.json",
-            {signal: AbortSignal.timeout(12000)});
-        if (!response.ok) throw new Error("could not open patches-list.json.");
-        const {patches} = await response.json();
-        if (!Array.isArray(patches)) throw new Error("unsupported patch catalog.");
-        if (selected !== session) {
-            status.textContent = "APK changed. check the catalog again.";
-            return;
-        }
-        const available = patches.filter(patch => typeof patch?.name === "string");
-        const matches = available.filter(patch => Array.isArray(patch.compatiblePackages)
-            && patch.compatiblePackages.some(entry => entry?.packageName === selected.metadata.package));
-        const listed = matches.length ? matches : available.filter(patch => patch.default === true);
-        status.textContent = matches.length
-            ? matches.length + " package matches. check versions and signing in Morphe."
-            : "no package matches in " + available.length + " catalog entries. showing defaults.";
-        for (const patch of listed) {
-            const item = document.createElement("li");
-            item.textContent = patch.name + (patch.default === true ? " (default)" : "");
-            results.append(item);
-        }
-    } catch (error) {
-        status.textContent = error.message;
-    } finally {
-        input.disabled = false;
-        button.disabled = false;
-    }
-});
-
-query(".catalogurl").addEventListener("input", () => {
-    query(".catalogmatches").replaceChildren();
-    query(".catalogstatus").textContent = "load the official catalog or enter another GitHub repository.";
-});
