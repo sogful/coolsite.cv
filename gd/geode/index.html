@@ -47,14 +47,14 @@
         </div>
       </div>
 
-      <div class="uploadrow">
-        <label class="dropzone">
-          <input class="filepicker" type="file" multiple accept=".geode">
-          <span class="droptitle">
-            <span class="filecaption">click to choose .geode files...</span>
-          </span>
+      <form class="linkform">
+        <label class="fieldlabel">
+          <span>Geode mod or GitHub repository link</span>
+          <input class="modlink gdinput" type="text" inputmode="url" required
+            spellcheck="false" autocapitalize="off" placeholder="https://geode-sdk.org/mods/...">
         </label>
-      </div>
+        <button class="gdbutton" type="submit">convert</button>
+      </form>
       <p class="supportnote" hidden>underlined versions have a matching build for every selected mod.</p>
     </section>
 

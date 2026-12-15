@@ -1,12 +1,10 @@
-import {inspect} from "./archive.js";
+import {parselink, resolveinput} from "./links.js";
 import {downloadurl, indexbuild, indexsource, localbuild, releases, sourcelink} from "./builds.js";
 import {searchrepos, fetchrepo} from "./github.js";
 import {rebuild} from "./convert.js";
 
-const caption = document.querySelector(".filecaption");
-const emptycaption = caption.textContent;
-const picker = document.querySelector(".filepicker");
-const dropzone = document.querySelector(".dropzone");
+const form = document.querySelector(".linkform");
+const linkfield = document.querySelector(".modlink");
 const gamepicker = document.querySelector(".game");
 const platformpicker = document.querySelector(".platform");
 const results = document.querySelector(".results");
@@ -41,7 +39,11 @@ function button(row, name, click) {
 }
 
 function github(url) {
-  return /^https:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+/i.test(url ?? "");
+  try {
+    return parselink(url).kind === "repo";
+  } catch {
+    return false;
+  }
 }
 
 function choose(row, choices, active) {
@@ -72,7 +74,7 @@ function choose(row, choices, active) {
   }
   row.actions.append(label);
   button(row, "use link", () => {
-    if (github(input.value.trim())) build(row, input.value.trim(), active);
+    if (github(input.value)) build(row, parselink(input.value).url, active);
     else {
       input.setCustomValidity("enter a GitHub repository link.");
       input.reportValidity();
@@ -105,7 +107,8 @@ async function build(row, url, active) {
   };
   report(row, "loading source");
   try {
-    const project = await fetchrepo(url, mod, signal, progress);
+    const repo = row.packageinfo.repo;
+    const project = repo ? await repo.load(signal, progress) : await fetchrepo(url, mod, signal, progress);
     if (!active()) return;
     progress("waiting to compile");
     const run = () => {
@@ -125,7 +128,7 @@ async function build(row, url, active) {
     report(row, "build failed. " + error.message);
     action(row, "source", url);
     button(row, "retry", () => build(row, url, active));
-    button(row, "find another repo", () => search(row, active));
+    if (!row.packageinfo.repo) button(row, "find another repo", () => search(row, active));
   }
 }
 
@@ -159,14 +162,14 @@ function fetchreleases(id) {
 async function show(row) {
   const current = revision;
   const active = () => current === revision && rows.has(row);
-  const {file, packageinfo} = row;
-  const {mod} = packageinfo;
+  const {packageinfo} = row;
+  const {mod, file} = packageinfo;
   const game = gamepicker.value;
   const platform = platformpicker.value;
   const platformname = platformpicker.selectedOptions[0].textContent;
   const target = `${game} on ${platformname}`;
   const local = localbuild(packageinfo, game, platform);
-  const originaltarget = typeof local.declared === "string" ? local.declared : "";
+  const originaltarget = mod.gd?.[platform] ?? local.declared;
   const gameinfo = originaltarget === "*" ? "any game version" : originaltarget;
   row.metadata.textContent = [mod.id, mod.version, `Geode ${mod.geode.replace(/^v/i, "")}`, gameinfo].filter(Boolean).join(" · ");
 
@@ -177,7 +180,7 @@ async function show(row) {
   if (local.matches) {
     report(row, "the package already targets " + target + ".");
     row.url ??= URL.createObjectURL(file);
-    action(row, "download original", row.url, {button: true, filename: file.name});
+    action(row, "download original", row.url, {button: true, filename: mod.id + ".geode"});
   } else {
     report(row, "checking Geode releases for " + target);
   }
@@ -198,13 +201,13 @@ async function show(row) {
     report(row, "could not check Geode releases for " + target + ".");
     button(row, "retry lookup", () => show(row));
     if (game === "2.2091" && platform === "win") {
-      const link = row.chosen || sourcelink(mod.links?.source) || sourcelink(mod.repository);
+      const link = row.chosen || packageinfo.source || sourcelink(mod.links?.source) || sourcelink(mod.repository);
       if (github(link)) button(row, "build from source", () => build(row, link, active));
       else button(row, "search GitHub", () => search(row, active));
     }
     return;
   }
-  let source = row.chosen || sourcelink(mod.links?.source) || sourcelink(mod.repository);
+  let source = row.chosen || packageinfo.source || sourcelink(mod.links?.source) || sourcelink(mod.repository);
   if (!github(source)) source = await indexsource(mod.id, signal).catch(() => null) || source;
   if (!active()) return;
   if (game !== "2.2091" || platform !== "win") {
@@ -218,33 +221,38 @@ async function show(row) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-function add(files) {
-  for (const file of files) {
-    const element = template.content.firstElementChild.cloneNode(true);
-    const row = {
-      file,
-      name: element.querySelector(".modname"),
-      metadata: element.querySelector(".metadata"),
-      message: element.querySelector(".message"),
-      actions: element.querySelector(".actions")
-    };
-    row.name.textContent = file.name;
-    report(row, "reading package");
-    rows.add(row);
-    caption.textContent = rows.size === 1 ? file.name : rows.size + " files selected";
-    list.append(element);
-    results.hidden = false;
-
-    void inspect(file).then(packageinfo => {
-      if (!rows.has(row)) return;
-      row.packageinfo = packageinfo;
-      row.name.textContent = packageinfo.mod.name;
-      support();
-      return show(row);
-    }).catch(error => {
-      if (rows.has(row)) report(row, error.message);
-    });
+async function load(row) {
+  const signal = controller.signal;
+  report(row, row.input.kind === "repo" ? "reading mod.json" : "reading mod");
+  try {
+    const info = await resolveinput(row.input, signal, fetchreleases);
+    if (signal.aborted) return;
+    row.packageinfo = info;
+    row.builds = info.builds;
+    row.name.textContent = info.mod.name;
+    support();
+    await show(row);
+  } catch (error) {
+    if (signal.aborted) return;
+    report(row, error.message);
+    button(row, "retry", () => load(row));
   }
+}
+
+function add(input) {
+  const element = template.content.firstElementChild.cloneNode(true);
+  const row = {
+    input,
+    name: element.querySelector(".modname"),
+    metadata: element.querySelector(".metadata"),
+    message: element.querySelector(".message"),
+    actions: element.querySelector(".actions")
+  };
+  row.name.textContent = input.name || input.id || input.filename || new URL(input.url).pathname.split("/").filter(Boolean).at(-1);
+  rows.add(row);
+  list.append(element);
+  results.hidden = false;
+  void load(row);
 }
 
 function retarget() {
@@ -255,32 +263,40 @@ function retarget() {
   support();
   for (const row of rows) {
     if (row.packageinfo) void show(row);
+    else void load(row);
   }
 }
 
 gamepicker.addEventListener("change", retarget);
 platformpicker.addEventListener("change", retarget);
-picker.addEventListener("change", () => {
-  add(picker.files);
-  picker.value = "";
+linkfield.addEventListener("input", () => linkfield.setCustomValidity(""));
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  try {
+    add(parselink(linkfield.value));
+    linkfield.value = "";
+  } catch (error) {
+    linkfield.setCustomValidity(error.message);
+    linkfield.reportValidity();
+  }
 });
 
 document.addEventListener("dragover", event => {
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "copy";
-  dropzone.classList.toggle("dragging", dropzone.contains(event.target));
+  form.classList.toggle("dragging", form.contains(event.target));
 });
 
-dropzone.addEventListener("dragleave", event => {
-  if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove("dragging");
+form.addEventListener("dragleave", event => {
+  if (!form.contains(event.relatedTarget)) form.classList.remove("dragging");
 });
 
 document.addEventListener("drop", event => {
   if (!event.dataTransfer?.files.length) return;
   event.preventDefault();
-  dropzone.classList.remove("dragging");
-  add(event.dataTransfer.files);
+  form.classList.remove("dragging");
+  for (const file of event.dataTransfer.files) add(file);
 });
 
 clear.addEventListener("click", () => {
@@ -294,8 +310,9 @@ clear.addEventListener("click", () => {
   lookups.clear();
   rows.clear();
   support();
-  caption.textContent = emptycaption;
+  linkfield.value = "";
+  linkfield.setCustomValidity("");
   list.replaceChildren();
   results.hidden = true;
-  picker.focus();
+  linkfield.focus();
 });

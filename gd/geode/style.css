@@ -46,38 +46,16 @@
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-.uploadrow {
-  display: flex; align-items: center;
-  padding-inline-end: 4px; border-radius: 20px;
-  background: #6c3c25; border: 1px solid #4a2517;
+.linkform {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end; gap: 10px;
 }
-
-.uploadrow:has(.dragging, :focus-visible) {
-  outline: 2px solid #fff; outline-offset: 1px;
+.modlink {
+  min-inline-size: 0; min-block-size: 40px;
+  padding: 6px 10px; cursor: text;
 }
-
-.dropzone {
-  position: relative; flex: 1;
-  min-block-size: max(40px, 1.67em);
-  display: flex; align-items: center;
-  padding: 5px 9px;
-  min-inline-size: 0; cursor: var(--gdactioncursor);
-}
-
-.filepicker {
-  position: absolute; inset: 0;
-  inline-size: 100%; opacity: 0;
-  cursor: var(--gdactioncursor); outline: none;
-}
-
-.droptitle {
-  display: flex; align-items: baseline;
-  gap: 0 .3em; max-inline-size: 100%;
-}
-
-.filecaption {
-  overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; min-inline-size: 0;
+.linkform.dragging .modlink {
+  outline: 2px solid var(--gdfocus); outline-offset: 2px;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -141,5 +119,5 @@
 }
 
 @media (max-width: 500px) {
-  .targets { grid-template-columns: minmax(0, 1fr); }
+  .targets, .linkform { grid-template-columns: minmax(0, 1fr); }
 }

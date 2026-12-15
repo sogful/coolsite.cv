@@ -26,7 +26,12 @@ async function request(url, signal) {
 export async function searchrepos(mod, signal) {
   const title = mod.name.replace(/["\\\r\n]/g, " ").trim().slice(0, 140);
   const slug = mod.id.slice(mod.id.indexOf(".") + 1).replace(/[_-]/g, " ");
-  for (const query of [`"${title}" in:name,description,readme`, `${slug} geode in:name,description,readme`]) {
+  const queries = [
+    `"${mod.id}" in:readme`,
+    `"${title}" in:name,description,readme`,
+    `${slug} geode in:name,description,readme`
+  ];
+  for (const query of queries) {
     const params = new URLSearchParams({q: query, per_page: "8"});
     const response = await request(`${api}/search/repositories?${params}`, signal);
     if (!response) throw new Error("GitHub repository search is unavailable.");
@@ -85,11 +90,15 @@ async function findmod(snapshot, id, preferred, signal) {
     return 2;
   };
   manifests.sort((a, b) => priority(a) - priority(b));
+  if (!id && manifests.length > 1 && priority(manifests[0]) === priority(manifests[1])) {
+    throw new Error("this repository has several mods. paste the GitHub link to the folder containing your mod.json.");
+  }
   for (const entry of manifests) {
     const bytes = await raw(snapshot.base, entry, signal);
     try {
-      if (JSON.parse(decoder.decode(bytes))?.id === id) {
-        return {root: entry.path.slice(0, -"mod.json".length), bytes};
+      const mod = JSON.parse(decoder.decode(bytes));
+      if (mod?.id && (!id || mod.id === id)) {
+        return {root: entry.path.slice(0, -"mod.json".length), bytes, mod};
       }
     } catch {
       continue;
@@ -136,30 +145,52 @@ async function download(snapshot, match, signal, progress) {
   return files;
 }
 
-export async function fetchrepo(url, mod, signal, progress) {
+export async function readrepo(url, signal, mod) {
   const {name, parts} = repository(url);
-  progress?.(`checking ${name} for ${mod.id}`);
-  const version = mod.version.replace(/^v/i, "");
   const refs = new Set();
   if (parts.length && safe(parts.join("/"))) {
-    for (let count = 1; count <= Math.min(parts.length, 4); count++) {
+    for (let count = Math.min(parts.length, 4); count >= 1; count--) {
       refs.add(parts.slice(0, count).join("/"));
     }
   }
-  refs.add("HEAD");
-  refs.add("v" + version);
-  refs.add(version);
+  if (mod) {
+    const version = mod.version.replace(/^v/i, "");
+    refs.add("v" + version);
+    refs.add(version);
+  }
+  if (!refs.size || mod) refs.add("HEAD");
   let found = false;
   for (const ref of refs) {
     const snapshot = await tree(name, ref, signal);
     if (!snapshot) continue;
     found = true;
     const preferred = parts.slice(ref.split("/").length).join("/");
-    const match = await findmod(snapshot, mod.id, preferred, signal);
+    const match = await findmod(snapshot, mod?.id, preferred, signal);
     if (!match) continue;
-    const files = await download(snapshot, match, signal, progress);
-    return {files, ref: snapshot.ref, url: `https://github.com/${name}`};
+    return {
+      mod: match.mod,
+      async load(signal, progress) {
+        const files = await download(snapshot, match, signal, progress);
+        return {files, ref: snapshot.ref, url: `https://github.com/${name}`};
+      }
+    };
   }
   if (!found) throw new Error(`GitHub could not find the public repository ${name}.`);
+  if (!mod) throw new Error(`no readable mod.json found in ${name}.`);
   throw new Error(`no mod.json in ${name} matches ${mod.id}.`);
+}
+
+export async function fetchrepo(url, mod, signal, progress) {
+  progress?.(`checking GitHub for ${mod.id}`);
+  const repo = await readrepo(url, signal, mod);
+  return repo.load(signal, progress);
+}
+
+export async function releaseasset(owner, repo, tag, filename, signal) {
+  const endpoint = tag ? "tags/" + encodeURIComponent(tag) : "latest";
+  const response = await request(`${api}/repos/${owner}/${repo}/releases/${endpoint}`, signal);
+  const release = await response?.json();
+  const asset = release?.assets.find(item => item.name === filename);
+  if (!asset) throw new Error("this GitHub release has no matching .geode file.");
+  return {tag: release.tag_name, hash: asset.digest?.replace(/^sha256:/, "")};
 }
