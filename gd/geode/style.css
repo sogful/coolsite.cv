@@ -104,7 +104,25 @@
   margin-top: 10px; font-size: .9rem;
 }
 
+.msvc {
+  margin-block-start: 18px; padding-block-start: 12px;
+  border-top: 2px solid #633421; overflow-wrap: anywhere;
+}
+.msvc .downloads a { text-decoration: underline; }
+.msvc .packageinfo:not(:empty) {
+  margin-block-start: 8px; font-size: .9em;
+}
+
 .message { white-space: pre-wrap; }
+.diagnostics {
+  flex-basis: 100%; min-width: 0;
+  text-align: start; font-size: .9em;
+}
+.diagnostics summary { cursor: pointer; }
+.diagnostics pre {
+  max-height: 18em; overflow: auto;
+  white-space: pre-wrap; font-size: .9rem;
+}
 .candidate {
   display: flex; justify-content: space-between;
   align-items: center; gap: 10px;

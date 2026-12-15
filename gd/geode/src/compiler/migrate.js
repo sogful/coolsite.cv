@@ -9,6 +9,23 @@ function events(text) {
 }
 
 export function migrate(path, text) {
+  if (text.includes("ModPopup") && text.includes("right-column > description-container > textarea")) {
+    text = text.replace(/(\bauto\s+\w+\s*=\s*\w+->m_mainLayer)->getChildByType<CCNode\*>\(\d+\)/g, "$1");
+    text = text.replaceAll('querySelector("right-column > description-container > textarea")', 'querySelector("textarea")');
+  }
+  text = text.replace(/\basp::fs::path\b/g, "asp::fs::Path");
+  const setting = /\bgetSettingValue<(?:std::filesystem|fs)::path>/g;
+  if (text.search(setting) !== -1) {
+    const variables = text.matchAll(/\b(\w+)\s*=\s*[^;\n]*getSettingValue<(?:std::filesystem|fs)::path>/g);
+    for (const [, name] of [...variables]) {
+      const exists = new RegExp("\\b(?:std::filesystem|fs)::exists\\(\\s*" + name + "\\s*\\)", "g");
+      text = text.replace(exists, name + ".exists()");
+    }
+    text = text.replace(setting, "getSettingValue<asp::fs::Path>");
+  }
+  if (text.includes("Geode/modify/PauseLayer.hpp")) {
+    text = text.replace(/\bgetChildByID\(\s*("(?:bottom|left|right|center)-button-menu")\s*\)/g, "getChildByIDRecursive($1)");
+  }
   if (text.includes("PlayLayer::init")) {
     text = text.replace(/(bool\s+init\s*\(\s*GJGameLevel\s*\*\s*\w+\s*,\s*bool\s+\w+)\s*,\s*bool\s+\w+\s*\)/g, "$1)");
     text = text.replace(/(PlayLayer::init\s*\(\s*\w+\s*,\s*\w+)\s*,\s*\w+\s*\)/g, "$1)");
@@ -16,7 +33,7 @@ export function migrate(path, text) {
   if (text.includes("dasshu.badgified")) text = text.replace(/\bModStatus::Regular\b/g, "ModStatus::User");
   text = text.replaceAll("capeling.garage-stats-menu/stats-menu", "capeling.garage-stats-menu/stats-container");
   text = text.replace(/\.timeout\(\s*std::chrono::seconds\(/g, ".timeout(asp::Duration::fromSecs(");
-  return migrateinputs(migrateextended(path, events(text)));
+  return migrateextended(path, migrateinputs(events(text)));
 }
 
 /*//////////////////////////////////////////////////////////////////////*/

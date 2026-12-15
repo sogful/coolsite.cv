@@ -36,9 +36,10 @@ function windows(row) {
 async function dependencies(manifest, signal, progress, cue, jasmine) {
   const headers = new Map();
   const libraries = new Map();
+  const local = [];
   const deps = rules(manifest.dependencies);
   const ids = Object.keys(deps);
-  if (!ids.length && !cue && !jasmine) return {headers, libraries};
+  if (!ids.length && !cue && !jasmine) return {headers, libraries, local};
   if (ids.length > 64) throw new Error("this project has more than 64 dependencies.");
   const {zip, index} = await loadapis(signal);
   if (cue) {
@@ -60,6 +61,7 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
     }
     progress("checking " + id);
     const api = index[id];
+    if (api?.local) local.push(id);
     const build = api ?? (await releases(id, signal)).find(windows);
     if (!build) {
       if (rule?.required === false || ["suggested", "recommended"].includes(rule?.importance)) continue;
@@ -75,7 +77,7 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
     }
   }
   manifest.dependencies = deps;
-  return {headers, libraries};
+  return {headers, libraries, local};
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -190,12 +192,12 @@ export async function prepare(files, signal, progress = () => {}) {
   const script = decoder.decode(files.get("CMakeLists.txt"));
   const cue = script.includes("dankmeme01/cue");
   const jasmine = script.includes("hiimjasmine00/jasmine-tools");
-  const {headers, libraries} = await dependencies(manifest, signal, progress, cue, jasmine);
+  const {headers, libraries, local} = await dependencies(manifest, signal, progress, cue, jasmine);
   progress("packing resources");
   const resources = await collect(files, manifest, signal);
   if (cue) {
     resources.set("licenses/cue.txt", headers.get("cue/LICENSE.txt"));
     headers.delete("cue/LICENSE.txt");
   }
-  return {manifest, headers, libraries, resources};
+  return {manifest, headers, libraries, resources, local};
 }

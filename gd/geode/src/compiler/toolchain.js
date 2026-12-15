@@ -18,8 +18,11 @@ const flags = [
 export async function unpack(url, signal) {
   const response = await fetch(url, {signal});
   if (!response.ok) throw new Error("could not download " + url);
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  const bytes = await new Response(stream).arrayBuffer();
+  const data = await response.arrayBuffer();
+  const magic = new DataView(data).getUint16(0);
+  const bytes = magic === 0x1f8b
+    ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+    : data;
   const view = new DataView(bytes);
   const files = new Map();
   let offset = 0;
@@ -42,8 +45,8 @@ const tools = new Map();
 async function invoke(program, args, files, output, signal) {
   const tool = program === "clang" ? "clang" : "lld";
   if (!tools.has(tool)) {
-    const data = await Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal)));
-    tools.set(tool, data);
+    const [script, bytes] = await Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal)));
+    tools.set(tool, [script, await WebAssembly.compile(bytes)]);
   }
   const [script, binary] = tools.get(tool);
   const worker = new Worker(new URL("./nativeworker.js", import.meta.url));
@@ -89,8 +92,15 @@ async function setup(signal, progress) {
     for (const [path, bytes] of sdk.headers) headers.set(path, bytes);
     for (const [path, bytes] of sdk.libraries) libraries.set(path, bytes);
   }
-  progress("precompiling Geode headers for this tab");
-  headers.set("common.pch", await precompile(headers, signal));
+  const {cache} = await import("./packagecache.js");
+  const key = "pch-18.1.8-geode6-22091-1";
+  let pch = await cache(key).catch(() => null);
+  if (!(pch instanceof Uint8Array) || decoder.decode(pch.subarray(0, 4)) !== "CPCH") {
+    progress("precompiling Geode headers for the first build");
+    pch = await precompile(headers, signal);
+    await cache(key, pch).catch(() => {});
+  }
+  headers.set("common.pch", pch);
   return {headers, libraries};
 }
 
@@ -114,7 +124,7 @@ export async function nativebuild(project, api, sources, signal, progress) {
   }
 
   progress("linking the Windows DLL");
-  const output = "out/mod.dll";
+  const output = "out/" + api.manifest.id + ".dll";
   const args = ["/dll", "/machine:x64", "/incremental:no", "/opt:ref", "/opt:icf", "/libpath:lib",
     "/out:" + output, "/implib:out/mod.lib", ...libraries.keys()];
   return invoke("lld-link", args, libraries, output, signal);

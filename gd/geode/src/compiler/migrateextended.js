@@ -102,7 +102,7 @@ function paths(text) {
     const picked = /Result<std::optional<std::filesystem::path>>\s+(\w+)\)([\s\S]*?)auto (\w+) = \1\.unwrap\(\);\s*if \(!\3\) return;/g;
     text = text.replace(picked, "file::PickResult $1)$2auto $3 = $1.unwrap().transform([](auto const& selected) { return std::filesystem::path(selected.native()); });\n            if (!$3) return;");
   }
-  return text.replace(/\bMod::get\(\)->get(?:Config|Resources|Save)Dir\(\)(?!\s*,\s*std::vector<file::|\.)/g, "std::filesystem::path($&.native())")
+  return text.replace(/\b(?:geode::)?Mod::get\(\)->get(?:Config|Resources|Save)Dir\(\)(?!\s*,\s*std::vector<file::|\.)/g, "std::filesystem::path($&.native())")
     .replace(/\bfile::(createDirectory|openFolder)\((\w+)\)/g, "file::$1(geode::utils::string::wideToUtf8($2.wstring()))");
 }
 

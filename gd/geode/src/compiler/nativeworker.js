@@ -60,7 +60,11 @@ self.onmessage = ({data}) => {
   self.onunhandledrejection = event => fail(event.reason);
   self.Module = {
     thisProgram: program,
-    wasmBinary: new Uint8Array(binary),
+    wasmBinary: binary instanceof ArrayBuffer ? new Uint8Array(binary) : undefined,
+    instantiateWasm: binary instanceof WebAssembly.Module ? (imports, receive) => {
+      WebAssembly.instantiate(binary, imports).then(instance => receive(instance, binary)).catch(fail);
+      return {};
+    } : undefined,
     noInitialRun: true,
     print: log,
     printErr: log,

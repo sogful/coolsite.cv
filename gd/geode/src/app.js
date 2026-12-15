@@ -120,12 +120,31 @@ async function build(row, url, active) {
     const output = await pending;
     if (!active()) return;
     row.converted = URL.createObjectURL(output.blob);
-    report(row, "compiled " + output.version + " for Windows, GD 2.2091 and Geode v6. experimental build.");
+    const target = output.native ? "Geode 6.1.0" : "Geode 6.0.0";
+    let message = "compiled " + output.version + " for Windows, GD 2.2091 and " + target + ". experimental build.";
+    if (output.native) message += " only install mods from sources you trust.";
+    if (output.dependencies?.length) message += " convert and install the dependencies below too.";
+    report(row, message);
     action(row, "download .geode", row.converted, {button: true, filename: mod.id + ".geode"});
     action(row, "source", project.url + "/tree/" + project.ref);
+    for (const id of output.dependencies ?? []) {
+      button(row, "convert " + id, () => add(parselink("https://geode-sdk.org/mods/" + id)));
+    }
   } catch (error) {
     if (!active()) return;
-    report(row, "build failed. " + error.message);
+    const details = error.message || "the compiler stopped.";
+    const first = details.split("\n").find(line => /(?:fatal )?error:/i.test(line));
+    report(row, "build failed. " + (first || details.split("\n")[0]));
+    if (details.includes("\n")) {
+      const log = document.createElement("details");
+      log.className = "diagnostics";
+      const title = document.createElement("summary");
+      title.textContent = "compiler output";
+      const code = document.createElement("pre");
+      code.textContent = details;
+      log.append(title, code);
+      row.actions.append(log);
+    }
     action(row, "source", url);
     button(row, "retry", () => build(row, url, active));
     if (!row.packageinfo.repo) button(row, "find another repo", () => search(row, active));

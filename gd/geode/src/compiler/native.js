@@ -32,5 +32,5 @@ export async function buildnative(project, signal, progress) {
   zip.file("source/project.txt", project.url + "/tree/" + project.ref + "\n");
   const blob = await zip.generateAsync({type: "blob", compression: "DEFLATE"});
   signal.throwIfAborted();
-  return {blob, version: manifest.version, native: true};
+  return {blob, version: manifest.version, native: true, dependencies: api.local};
 }
