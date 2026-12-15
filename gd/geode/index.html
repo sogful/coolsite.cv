@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mod converter</title>
+  <meta name="description" content="oh yeah baby!!">
+  <link rel="icon" href="../assets/images/favicons/gd.png">
+  <link rel="stylesheet" href="../src/global.css">
+  <link rel="stylesheet" href="../src/lettering.css">
+  <link rel="stylesheet" href="../src/theme.css">
+  <link rel="stylesheet" href="../src/controls.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../src/global.js" defer></script>
+  <script src="../src/lettering.js" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body class="gdtheme geodepage">
+  <main class="converter">
+    <header>
+      <a class="back" href="../">← gd tools</a>
+      <h1><oxygene>Geode mods</oxygene></h1>
+    </header>
+
+    <section class="gdpane inputpanel">
+      <div class="targets">
+        <label class="field">
+          <span>target game version</span>
+          <select class="gdinput game">
+            <option value="2.2091">2.2091 (Geode v6)</option>
+            <option value="2.2081">2.2081 (Geode v5)</option>
+            <option value="2.2074">2.2074 (Geode v4)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>platform</span>
+          <select class="gdinput platform">
+            <option value="win">Windows</option>
+            <option value="android64">Android 64-bit</option>
+            <option value="android32">Android 32-bit</option>
+            <option value="mac-arm">macOS (Apple silicon)</option>
+            <option value="mac-intel">macOS (Intel)</option>
+            <option value="ios">iOS</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="dropzone gdwell">
+        <input class="filepicker" type="file" multiple accept=".geode">
+        <span class="upload-icon" aria-hidden="true"></span>
+        <span class="drop-title">drop .geode files here</span>
+        <span>or choose files</span>
+      </label>
+    </section>
+
+    <section class="results" hidden>
+      <div class="resultshead">
+        <h2><gold>results</gold></h2>
+        <button class="gdbutton clear" type="button">clear all</button>
+      </div>
+      <ul class="mods"></ul>
+    </section>
+  </main>
+
+  <template class="modrow">
+    <li class="gdpane mod">
+      <div class="summary">
+        <h3 class="modname"></h3>
+        <p class="metadata"></p>
+      </div>
+      <div class="outcome">
+        <p class="message" role="status"></p>
+        <div class="actions"></div>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

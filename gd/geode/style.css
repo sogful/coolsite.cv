@@ -1,0 +1,118 @@
+.geodepage {
+  margin: 0; min-block-size: 100vh;
+  font: var(--gdreadsize)/1.4 aller, Arial, sans-serif;
+}
+
+.geodepage * { box-sizing: border-box; }
+.geodepage [hidden] { display: none; }
+
+.converter {
+  inline-size: min(calc(100% - 32px), 710px); margin-inline: auto;
+  padding-block: 24px 50px;
+}
+
+.converter header { margin-block-end: 24px; }
+.converter .back { color: #d9ecff; font-size: .9rem; }
+
+.converter h1 {
+  margin: 12px 0 0;
+  font-size: clamp(44px, 10vw, 84px); line-height: 1.08;
+}
+
+.converter p {
+  margin: 0;
+  font: inherit;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.inputpanel { padding: clamp(13px, 4vw, 24px); }
+
+.targets {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px; margin-block-end: 18px;
+}
+
+.field {
+  display: grid; gap: 5px;
+  min-inline-size: 0;
+}
+
+.field select {
+  inline-size: 100%; min-block-size: 44px;
+  padding: 6px 8px;
+}
+
+.dropzone {
+  position: relative; display: grid;
+  justify-items: center; align-content: center;
+  padding: 20px 12px; min-block-size: 155px;
+  cursor: var(--gdactioncursor); text-align: center;
+}
+
+.dropzone:focus-within, .dropzone.dragging {
+  outline: 2px solid var(--gdfocus); outline-offset: 2px;
+}
+
+.filepicker {
+  position: absolute; inset: 0;
+  inline-size: 100%; block-size: 100%;
+  opacity: 0; cursor: var(--gdactioncursor);
+}
+
+.upload-icon {
+  inline-size: 38px; block-size: 38px;
+  margin-block-end: 8px;
+}
+
+.drop-title {
+  color: #ffdf68; font-size: var(--gdlabelsize);
+}
+
+.converter .hint {
+  margin-block-start: 10px;
+  color: var(--gdmuted); font-size: .9rem;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.results { margin-block-start: 23px; }
+
+.resultshead {
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 12px;
+  margin-block-end: 10px;
+}
+
+.resultshead h2 {
+  font-size: var(--gdlabelsize); font-weight: 400;
+  margin: 0;
+}
+
+.mods {
+  margin: 0; padding: 0;
+  list-style: none; display: grid;
+  gap: 10px;
+}
+
+.mod {
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+
+.modname { margin: 0; font-size: 1.18em; }
+.mod p { text-align: start; }
+.mod .metadata { font-size: .86em; color: var(--gdmuted); }
+.outcome { margin-block-start: 8px; }
+
+.actions {
+  display: flex; flex-wrap: wrap;
+  align-items: center; gap: 8px 13px;
+}
+
+.actions:not(:empty) { margin-block-start: 8px; }
+.actions a:not(.gdbutton) { color: #ffdf83; font-size: .9em; }
+
+@media (max-width: 500px) {
+  .targets { grid-template-columns: minmax(0, 1fr); }
+}
