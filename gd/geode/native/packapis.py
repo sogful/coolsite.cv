@@ -28,7 +28,9 @@ def pack(cache, output):
                 write(mod + "/" + name, data)
         local = cache / "local"
         if local.is_dir():
-            for path in sorted(local.glob("xblazegmd.geode-api.geode")):
+            for path in sorted(local.glob("*.geode")):
+                if path.stem not in ("xblazegmd.geode-api", "hjfod.gmd-api"):
+                    continue
                 with zipfile.ZipFile(path) as source:
                     item = json.loads(source.read("mod.json"))
                 mod = item["id"]
