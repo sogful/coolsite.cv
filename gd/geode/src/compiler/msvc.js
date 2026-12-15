@@ -25,6 +25,35 @@ async function digest(bytes) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+function downloadurl({group, hash, file}) {
+  return `https://download.visualstudio.microsoft.com/download/pr/${group}/${hash}/Microsoft.VC.14.44.17.14.CRT.${file}.base.vsix`;
+}
+
+async function prepare(item, signal) {
+  const {hash} = item;
+  if (local.has(hash)) return;
+  const saved = await cache(hash).catch(() => null);
+  signal.throwIfAborted();
+  if (saved instanceof ArrayBuffer && await digest(saved) === hash) {
+    local.set(hash, saved);
+    return;
+  }
+
+  const url = "https://cors.coolsite.cv/?url=" + encodeURIComponent(downloadurl(item));
+  const response = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
+    credentials: "omit", referrerPolicy: "no-referrer"
+  });
+  if (!response.ok) return;
+  const bytes = await response.arrayBuffer();
+  if (await digest(bytes) !== hash) return;
+  signal.throwIfAborted();
+  local.set(hash, bytes);
+  await cache(hash, bytes).catch(() => {});
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 function promptfiles(signal, progress) {
   const panel = document.querySelector(".msvc");
   panel.innerHTML = `
@@ -43,11 +72,12 @@ function promptfiles(signal, progress) {
   const select = panel.querySelector(".importpackages");
   const cancel = panel.querySelector(".cancelpackages");
   const links = new Map();
-  for (const {title, file, group, hash} of packages) {
+  for (const item of packages) {
+    const {title, hash} = item;
     if (local.has(hash)) continue;
     const link = document.createElement("a");
     link.textContent = title;
-    link.href = `https://download.visualstudio.microsoft.com/download/pr/${group}/${hash}/Microsoft.VC.14.44.17.14.CRT.${file}.base.vsix`;
+    link.href = downloadurl(item);
     link.rel = "noreferrer";
     link.target = "_blank";
     links.set(hash, link);
@@ -97,7 +127,6 @@ function promptfiles(signal, progress) {
       if (!files.length || !files.every(file => /\.vsix$/i.test(file.name))) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      document.querySelector(".linkform").classList.remove("dragging");
       void read(files);
     }, {...options, capture: true});
     select.onclick = () => picker.click();
@@ -116,15 +145,11 @@ function promptfiles(signal, progress) {
 let pending;
 
 async function load(signal, progress) {
-  await Promise.all(packages.map(async ({hash}) => {
-    if (local.has(hash)) return;
-    const bytes = await cache(hash).catch(() => null);
-    if (bytes instanceof ArrayBuffer && await digest(bytes) === hash) local.set(hash, bytes);
-  }));
+  progress("preparing converter");
+  await Promise.allSettled(packages.map(item => prepare(item, signal)));
   signal.throwIfAborted();
   if (local.size !== packages.length) await promptfiles(signal, progress);
   signal.throwIfAborted();
-  progress("preparing converter");
   const [includes, libs] = await Promise.all(packages.map(item => JSZip.loadAsync(local.get(item.hash))));
   const headers = new Map();
   const libraries = new Map();

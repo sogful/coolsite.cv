@@ -4,20 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>mod converter</title>
-  <meta name="description" content="find a compatible Geode release or compile a mod for Geometry Dash 2.2091.">
+  <meta name="description" content="recompile mods for the latest gd version!">
+  
   <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/oxygene.woff2" crossorigin>
-  <link rel="icon" href="../assets/images/favicons/gd.png">
+  <link rel="icon" href="../assets/images/favicons/geode.png">
+  
   <link rel="stylesheet" href="../src/global.css">
   <link rel="stylesheet" href="../src/lettering.css">
   <link rel="stylesheet" href="../src/theme.css">
   <link rel="stylesheet" href="../src/controls.css">
   <link rel="stylesheet" href="../src/options.css">
   <link rel="stylesheet" href="style.css">
+
   <script src="../src/global.js" defer></script>
   <script src="../src/lettering.js" defer></script>
   <script src="../src/options.js" defer></script>
   <script src="../../assets/static/js/jszip.js" defer></script>
   <script type="module" src="src/app.js"></script>
+
 </head>
 <body class="gdtheme geodepage">
   <main class="converter">
@@ -57,7 +61,7 @@
         <button class="gdbutton" type="submit"><gold>convert</gold></button>
       </form>
       <section class="msvc" hidden></section>
-      <p class="supportnote" hidden>underlined versions already work.</p>
+      <p class="supportnote" hidden>(note that underlined game versions already exist)</p>
     </section>
 
     <section class="results" hidden>
@@ -68,6 +72,10 @@
       <ul class="mods"></ul>
     </section>
   </main>
+
+  <div class="fileoverlay" popover="manual" aria-hidden="true">
+    <pusab>drop files here!</pusab>
+  </div>
 
   <template class="modrow">
     <li class="gdpane mod">

@@ -302,23 +302,38 @@ form.addEventListener("submit", event => {
   }
 });
 
-document.addEventListener("dragover", event => {
+/*//////////////////////////////////////////////////////////////////////*/
+
+const overlay = document.querySelector(".fileoverlay");
+let depth = 0;
+
+function showdrag(event) {
   if (!event.dataTransfer?.types.includes("Files")) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "copy";
-  form.classList.toggle("dragging", form.contains(event.target));
-});
+  if (event.type === "dragenter") depth++;
+  if (overlay.showPopover && !overlay.matches(":popover-open")) overlay.showPopover();
+}
 
-form.addEventListener("dragleave", event => {
-  if (!form.contains(event.relatedTarget)) form.classList.remove("dragging");
-});
+function cleardrag() {
+  depth = 0;
+  overlay.hidePopover?.();
+}
 
+document.addEventListener("dragenter", showdrag);
+document.addEventListener("dragover", showdrag);
+document.addEventListener("dragleave", () => {
+  if (--depth <= 0) cleardrag();
+});
+document.addEventListener("dragend", cleardrag);
+window.addEventListener("drop", cleardrag, true);
 document.addEventListener("drop", event => {
   if (!event.dataTransfer?.files.length) return;
   event.preventDefault();
-  form.classList.remove("dragging");
   for (const file of event.dataTransfer.files) add(file);
 });
+
+/*//////////////////////////////////////////////////////////////////////*/
 
 clear.addEventListener("click", () => {
   controller.abort();

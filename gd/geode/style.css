@@ -63,8 +63,21 @@
 .converter input.gdinput:focus {
   outline: none; border-color: #e7a565;
 }
-.linkform.dragging .modlink {
-  outline: 2px solid var(--gdfocus); outline-offset: 2px;
+
+.fileoverlay {
+  display: none;
+  inset: 0; margin: 0;
+  inline-size: 100%; block-size: 100%;
+  max-inline-size: none; max-block-size: none;
+  padding: 24px; border: 0;
+  background: #0009; color: #fff;
+  pointer-events: none; text-align: center;
+}
+
+.fileoverlay:popover-open {
+  display: grid; place-items: center;
+  animation: gdbackdropopen 150ms ease-out both;
+  font-size: var(--gdlabelsize);
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
