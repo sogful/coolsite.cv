@@ -138,8 +138,8 @@ async function build(row, url, active) {
       if (mod.id === "zilko.xdbot" && mod.version.replace(/^v/i, "") === "2.4.0") {
         report(row, "the original repo is unavailable.. use this fork?");
         choose(row, [{
-          name: "azzyr/xdBot",
-          url: "https://github.com/azzyr/xdBot/tree/453ad537459f94f06319965ccde0b6c0bc88b0f6"
+          name: "tigrou0999/xdbotfdp",
+          url: "https://github.com/tigrou0999/xdbotfdp/tree/e237a58b7deeda75d05cde4606704af869e24d8a"
         }], active);
         return;
       }

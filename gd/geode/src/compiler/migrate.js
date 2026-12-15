@@ -1,3 +1,8 @@
+import {migratexd} from "./xd.js";
+import {migratetrash} from "./trash.js";
+import {migratethumb} from "./thumb.js";
+import {migrategmd} from "./gmd.js";
+import {migrateprofile} from "./profile.js";
 import {migrateextended} from "./migrateextended.js";
 import {migrateinputs} from "./migrateinputs.js";
 
@@ -8,7 +13,11 @@ function events(text) {
     .replace(/#include\s*[<"]Geode\/loader\/Dispatch\.hpp[>"]/g, "#include <Geode/loader/EventExport.hpp>");
 }
 
-export function migrate(path, text) {
+export function migrate(path, text, xd = false) {
+  if (path === "src/utils/SubmissionNotes.hpp" || path === "src/layers/ThumbnailPopup.cpp") {
+    text = text.replace(/\bStringBuffer(?=\s+\w+\s*[;({])/g, "StringBuffer<>");
+  }
+  if (xd) text = migratexd(path, text);
   if (text.includes("ModPopup") && text.includes("right-column > description-container > textarea")) {
     text = text.replace(/(\bauto\s+\w+\s*=\s*\w+->m_mainLayer)->getChildByType<CCNode\*>\(\d+\)/g, "$1");
     text = text.replaceAll('querySelector("right-column > description-container > textarea")', 'querySelector("textarea")');
@@ -33,6 +42,10 @@ export function migrate(path, text) {
   if (text.includes("dasshu.badgified")) text = text.replace(/\bModStatus::Regular\b/g, "ModStatus::User");
   text = text.replaceAll("capeling.garage-stats-menu/stats-menu", "capeling.garage-stats-menu/stats-container");
   text = text.replace(/\.timeout\(\s*std::chrono::seconds\(/g, ".timeout(asp::Duration::fromSecs(");
+  text = migratetrash(path, text);
+  text = migratethumb(path, text);
+  text = migrategmd(path, text);
+  text = migrateprofile(path, text);
   return migrateextended(path, migrateinputs(events(text)));
 }
 
