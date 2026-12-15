@@ -158,8 +158,8 @@ async function collect(files, manifest, signal) {
   const assets = manifest.resources ?? {};
   const prefix = "resources/" + manifest.id + "/";
   if (Object.keys(assets).some(key => !standard.has(key)) ||
-      Object.keys(assets.spritesheets ?? {}).length || Object.keys(assets.fonts ?? {}).length) {
-    throw new Error("this project needs a native resource packer for spritesheets, fonts or custom assets.");
+      Object.keys(assets.fonts ?? {}).length) {
+    throw new Error("this project needs a native resource packer for fonts or custom assets.");
   }
   for (const [path, bytes] of files) {
     signal.throwIfAborted();
@@ -176,6 +176,10 @@ async function collect(files, manifest, signal) {
   }
   if ((assets.files?.length || assets.sprites?.length) && ![...output.keys()].some(key => key.startsWith(prefix))) {
     throw new Error("no files match the resource paths in mod.json.");
+  }
+  if (Object.keys(assets.spritesheets ?? {}).length) {
+    const {sheets} = await import("./sheets.js");
+    await sheets(output, files, manifest, signal, safe, matches);
   }
   return output;
 }
