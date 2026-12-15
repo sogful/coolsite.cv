@@ -6,12 +6,48 @@ const cdxroutes = [
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-async function fetchcdxrowsstream(address,progress,control = {}) {
-    const dedupe = document.querySelector(".dedupechk").checked;
-    const skip = document.querySelector(".skip404chk").checked;
-    const maximum = document.querySelector(".limitenabled").checked
-        ? Math.max(1,Math.floor(Number(document.querySelector(".limitval").value) || 5000)) : Infinity;
+async function fetchcdxrowsstream(address,progress,control = {},checkpoint) {
+    const query = new URL(address);
+    const maximum = Number(query.searchParams.get("limit")) || Infinity;
+    const dedupe = checkpoint?.dedupe ?? document.querySelector(".dedupechk").checked;
+    const size = Math.min(500,maximum);
+    query.searchParams.set("limit",size);
+    query.searchParams.set("showResumeKey","true");
+    const rows = checkpoint?.rows.slice() || [];
+    const unique = new Map();
+    let cursor = checkpoint?.cursor || "";
+    function merge(data) {
+        for (const row of data) {
+            if (!dedupe) rows.push(row);
+            else {
+                const key = normalizededupe(row[1]);
+                if (!unique.has(key) || unique.get(key)[0] < row[0]) unique.set(key,row);
+            }
+        }
+    }
+    if (dedupe) merge(rows.splice(0));
+    function collected() {return (dedupe ? Array.from(unique.values()) : rows).slice(0,maximum);}
+    try {
+        do {
+            if (cursor) query.searchParams.set("resumeKey",cursor);
+            const page = await fetchcdxpage(query.href,progress,control);
+            if (page.cursor && page.cursor === cursor) throw Error("the archive repeated its resume key");
+            merge(page.rows);
+            cursor = page.cursor;
+        } while (cursor && (dedupe || rows.length < maximum));
+        return collected();
+    } catch (error) {
+        const saved = dedupe ? Array.from(unique.values()) : rows.slice();
+        error.checkpoint = {address,dedupe,cursor,rows:saved};
+        merge(error.partial || []);
+        error.partial = collected();
+        throw error;
+    }
+}
+
+async function fetchcdxpage(address,progress,control) {
     const cooldown = new Map();
+    let partial = [];
     let failure = Error("the archive could not be reached");
     for (let pass = 0; pass < 2; pass++) {
         for (const route of cdxroutes) {
@@ -19,15 +55,14 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
             const controller = new AbortController();
             const decoder = new TextDecoder();
             const rows = [];
-            const unique = new Map();
+            let cursor = "";
+            let separator = false;
             let reader;
             let timer;
             let carry = "";
             let received = 0;
             let valid = 0;
-            let limited = false;
             let updated = 0;
-            function collected() {return dedupe ? Array.from(unique.values()).slice(0,maximum) : rows;}
             function abort() {
                 controller.abort();
                 reader?.cancel().catch(() => {});
@@ -38,20 +73,19 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
             }
             function line(value) {
                 const text = value.trim();
-                if (!text) return;
+                if (!text) {separator = true; return;}
                 const match = text.match(/^(\d{14})\s+((?:https?|ftp):\/\/\S+)\s+(\S+)\s+(\d{3}|-)\s+(\d+|-)$/);
-                if (!match) throw Error("the archive returned an unreadable response");
-                valid++;
-                const parts = match.slice(1);
-                if (skip && ["404","410"].includes(parts[3])) return;
-                if (dedupe) {
-                    const key = normalizededupe(parts[1]);
-                    const previous = unique.get(key);
-                    if (!previous || previous[0] < parts[0]) unique.set(key,parts);
-                } else {
-                    rows.push(parts);
-                    limited = rows.length >= maximum;
+                if (!match) {
+                    if (separator && !cursor && /(?:\+|%20)\d{14}(?:%21|!)/i.test(text)) {
+                        cursor = new URLSearchParams("key=" + text).get("key");
+                        return;
+                    }
+                    throw Error("the archive returned an unreadable response");
                 }
+                if (cursor) throw Error("the archive returned rows after its resume key");
+                separator = false;
+                valid++;
+                rows.push(match.slice(1));
             }
             control.abort = abort;
             try {
@@ -62,6 +96,11 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
                 if (!response.ok) {
                     const retry = response.headers.get("retry-after");
                     const delay = /^\d+$/.test(retry || "") ? Number(retry) * 1000 : Date.parse(retry) - Date.now();
+                    if (response.status === 429 || response.status === 403) {
+                        const error = Error("archive access limited (HTTP " + response.status + ")");
+                        error.accesslimited = true;
+                        throw error;
+                    }
                     if (delay > 0) cooldown.set(route.name,Date.now() + delay);
                     throw Error(route.name + " returned HTTP " + response.status);
                 }
@@ -69,14 +108,13 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
                     watchdog(30000);
                     for (const value of (await response.text()).split("\n")) {
                         line(value);
-                        if (limited) break;
                     }
                     if (control.stopped) throw Error("stopped");
-                    return collected();
+                    return {rows,cursor};
                 }
                 reader = response.body.getReader();
                 const total = response.headers.get("content-encoding") ? 0 : Number(response.headers.get("content-length"));
-                while (!limited) {
+                while (true) {
                     if (control.stopped) throw Error("stopped");
                     watchdog(30000);
                     const {done,value} = await reader.read();
@@ -89,25 +127,25 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
                     while ((end = carry.indexOf("\n",start)) !== -1) {
                         line(carry.slice(start,end));
                         start = end + 1;
-                        if (limited) break;
                     }
                     carry = carry.slice(start);
                     if (carry.length > 1048576) throw Error("the archive returned an oversized row");
                     if (performance.now() - updated > 100) {
                         const amount = (received / 1048576).toFixed(1);
-                        setprogress(progress,"receiving " + amount + (total > 0 ? "/" + (total / 1048576).toFixed(1) : "") + " MB (" + (dedupe ? unique.size : rows.length) + " rows)");
+                        setprogress(progress,"receiving " + amount + (total > 0 ? "/" + (total / 1048576).toFixed(1) : "") + "mb (" + rows.length + " rows)");
                         updated = performance.now();
                     }
                 }
                 if (control.stopped) throw Error("stopped");
-                if (!limited) line(carry + decoder.decode());
+                line(carry + decoder.decode());
                 if (received && !valid && carry.trim()) throw Error("the archive returned no valid rows");
-                return collected();
+                return {rows,cursor};
             } catch (error) {
                 failure = error;
-                if (control.stopped || rows.length || unique.size) {
+                if (rows.length > partial.length) partial = rows;
+                if (control.stopped || error.accesslimited) {
                     error.stopped = Boolean(control.stopped);
-                    error.partial = collected();
+                    error.partial = partial;
                     throw error;
                 }
             } finally {
@@ -117,5 +155,6 @@ async function fetchcdxrowsstream(address,progress,control = {}) {
             }
         }
     }
+    failure.partial = partial;
     throw failure;
 }

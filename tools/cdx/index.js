@@ -60,7 +60,7 @@ function loadlastrun() {
     if (entries.length === 1) {
         const row = document.createElement('div');
         row.className = 'progressline';
-        if (entries[0].partial) fillpartialrow(row,entries[0].domain,entries[0].data,false,entries[0].partial === "stopped");
+        if (entries[0].partial) fillpartialrow(row,entries[0].domain,entries[0].data,false,entries[0].partial === "stopped",entries[0].checkpoint,entries);
         else filldonerow(row, entries[0].domain, entries[0].data, false);
         progressroot.appendChild(row);
         showpreviewtable(entries[0].data, output);
@@ -68,7 +68,7 @@ function loadlastrun() {
         entries.forEach(e => {
             const line = document.createElement('div');
             line.className = 'progressline';
-            if (e.partial) fillpartialrow(line,e.domain,e.data,true,e.partial === "stopped");
+            if (e.partial) fillpartialrow(line,e.domain,e.data,true,e.partial === "stopped",e.checkpoint,entries);
             else filldonerow(line, e.domain, e.data, true);
             progressroot.appendChild(line);
         });
@@ -272,9 +272,41 @@ function filldonerow(rowEl, domain, data, withUrlPrefix) {
     }
 }
 
-function fillpartialrow(row,domain,data,prefix,stopped) {
+function fillpartialrow(row,domain,data,prefix,stopped,checkpoint,entries) {
     filldonerow(row,domain,data,prefix);
     row.firstChild.textContent = (prefix ? "(" + domain + ") " : "") + (stopped ? "stopped" : "connection interrupted") + " (" + data.length + " results) ";
+    if (!checkpoint) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "resume";
+    row.append(" ",button);
+    button.addEventListener("click",async () => {
+        if (cdxrunning) return;
+        cdxrunning = true;
+        element("runbtn").disabled = true;
+        const control = {stopped:false};
+        const disarm = armstopbtn(control);
+        let entry;
+        try {
+            const data = await fetchcdxrowsstream(checkpoint.address,message => {
+                row.firstChild.textContent = (prefix ? "(" + domain + ") " : "") + message + " ";
+            },control,checkpoint);
+            entry = {domain,data};
+            filldonerow(row,domain,data,prefix);
+        } catch (error) {
+            entry = {domain,data:error.partial || data,partial:error.stopped ? "stopped" : "interrupted",
+                checkpoint:error.checkpoint || checkpoint};
+            fillpartialrow(row,domain,entry.data,prefix,error.stopped,entry.checkpoint,entries);
+        } finally {
+            disarm();
+            cdxrunning = false;
+            element("runbtn").disabled = false;
+        }
+        const index = entries.findIndex(item => item.checkpoint === checkpoint);
+        if (index >= 0) entries[index] = entry;
+        if (!prefix) showpreviewtable(entry.data,element("outputrow"));
+        savelastrun(entries);
+    });
 }
 
 function showpreviewtable(data, output) {
@@ -425,15 +457,15 @@ document.querySelector('.domaininputrow').addEventListener('submit', async (ev) 
                 runresults.push({domain, data});
             } catch (e) {
                 disarm();
-                if (e && (e.stopped || e.partial?.length)) {
+                if (e && (e.stopped || e.checkpoint)) {
                     const data = e.partial || [];
                     progressroot.replaceChildren();
                     const row = document.createElement('div');
                     row.className = 'progressline';
-                    fillpartialrow(row,domain,data,false,e.stopped);
+                    fillpartialrow(row,domain,data,false,e.stopped,e.checkpoint,runresults);
                     progressroot.appendChild(row);
                     showpreviewtable(data, output);
-                    runresults.push({domain,data,partial:e.stopped ? "stopped" : "interrupted"});
+                    runresults.push({domain,data,partial:e.stopped ? "stopped" : "interrupted",checkpoint:e.checkpoint});
                 } else {
                     const msg = (e && e.message) ? e.message : String(e);
                     progressroot.textContent = bettererrorformat(msg);
@@ -458,10 +490,10 @@ document.querySelector('.domaininputrow').addEventListener('submit', async (ev) 
                     runresults.push({domain, data});
                 } catch (e) {
                     disarm();
-                    if (e && (e.stopped || e.partial?.length)) {
+                    if (e && (e.stopped || e.checkpoint)) {
                         const data = e.partial || [];
-                        fillpartialrow(line,domain,data,true,e.stopped);
-                        runresults.push({domain,data,partial:e.stopped ? "stopped" : "interrupted"});
+                        fillpartialrow(line,domain,data,true,e.stopped,e.checkpoint,runresults);
+                        runresults.push({domain,data,partial:e.stopped ? "stopped" : "interrupted",checkpoint:e.checkpoint});
                         if (e.stopped) break;
                     } else {
                         const msg = (e && e.message) ? e.message : String(e);
