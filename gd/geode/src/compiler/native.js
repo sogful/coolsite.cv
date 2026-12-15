@@ -23,7 +23,7 @@ export async function buildnative(project, signal, progress) {
   inputs.set("build.hpp", encoder.encode(definitions(script, manifest.id)));
   const {output, library} = await nativebuild(inputs, api, sources.sort(), signal, progress);
   if (output[0] !== 77 || output[1] !== 90) throw new Error("the Windows linker returned an invalid DLL.");
-  progress("packaging the native mod");
+  progress("packing mod");
   const zip = new JSZip();
   zip.file("mod.json", JSON.stringify(manifest, null, 2) + "\n");
   zip.file(manifest.id + ".dll", output);

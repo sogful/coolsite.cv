@@ -22,7 +22,7 @@ export async function download(name, signal) {
 
 async function run(tool, input, signal, progress) {
   const compiling = tool === "clang";
-  progress(compiling ? "loading the C++ compiler (99.9mb with linker on first use)" : "loading the linker");
+  progress(compiling ? "loading converter (99.9mb)" : "preparing mod");
   const timeout = AbortSignal.timeout(180000);
   const scoped = AbortSignal.any([signal, timeout]);
   const [script, binary] = await Promise.all([
@@ -30,7 +30,7 @@ async function run(tool, input, signal, progress) {
     download(tool + ".wasm", scoped)
   ]);
   scoped.throwIfAborted();
-  progress(compiling ? "compiling C++" : "linking the mod");
+  progress(compiling ? "converting mod" : "finishing conversion");
   const worker = new Worker(new URL("./compilerworker.js", import.meta.url));
   try {
     return await new Promise((resolve, reject) => {

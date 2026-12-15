@@ -2,13 +2,13 @@ import {cache} from "./packagecache.js";
 
 const packages = [
   {
-    title: "headers (2.0mb)",
+    title: "file 1 (2.0mb)",
     file: "Headers",
     group: "45d3b8dd-bced-4b37-9974-142f748d710c",
     hash: "bf77970fe0291576546b5089c5be421d82f43f418cfd389459c663661fa519ce"
   },
   {
-    title: "libraries (26.3mb)",
+    title: "file 2 (26.3mb)",
     file: "x64.Store",
     group: "c7871b7c-d9a2-422b-b9e4-1e305dabac56",
     hash: "df3f82e823146735ebd89b37a41910a77d6b0051fc71c316ea1cff8ff699afc6"
@@ -28,12 +28,13 @@ async function digest(bytes) {
 function promptfiles(signal, progress) {
   const panel = document.querySelector(".msvc");
   panel.innerHTML = `
-    <p>download both Microsoft C++ packages and drop the .vsix files here. no installation needed.</p>
+    <p>one-time setup</p>
     <div class="actions downloads"></div>
+    <p class="instruction">download both files, then drop them here.</p>
     <div class="actions">
       <input class="packages" type="file" accept=".vsix" multiple hidden>
-      <button type="button" class="gdbutton importpackages">select packages</button>
-      <button type="button" class="gdbutton cancelpackages">cancel</button>
+      <button type="button" class="gdbutton importpackages"><gold class="gdgold">choose files</gold></button>
+      <button type="button" class="gdbutton cancelpackages"><gold class="gdgold">cancel</gold></button>
     </div>
     <p class="packageinfo" role="status"></p>`;
   const downloads = panel.querySelector(".downloads");
@@ -41,6 +42,7 @@ function promptfiles(signal, progress) {
   const status = panel.querySelector(".packageinfo");
   const select = panel.querySelector(".importpackages");
   const cancel = panel.querySelector(".cancelpackages");
+  const links = new Map();
   for (const {title, file, group, hash} of packages) {
     if (local.has(hash)) continue;
     const link = document.createElement("a");
@@ -48,51 +50,59 @@ function promptfiles(signal, progress) {
     link.href = `https://download.visualstudio.microsoft.com/download/pr/${group}/${hash}/Microsoft.VC.14.44.17.14.CRT.${file}.base.vsix`;
     link.rel = "noreferrer";
     link.target = "_blank";
+    links.set(hash, link);
     downloads.append(link);
   }
 
+  const instruction = panel.querySelector(".instruction");
+  if (downloads.childElementCount === 1) instruction.textContent = "download this file, then drop it here.";
   panel.hidden = false;
-  progress("waiting for Microsoft C++ packages");
+  progress("waiting for setup");
   const events = new AbortController();
   const options = {signal: events.signal};
   return new Promise((resolve, reject) => {
+    const queue = [];
     async function read(files) {
+      queue.push(...files);
       if (select.disabled) return;
       select.disabled = true;
       try {
-        for (const file of files) {
+        while (queue.length) {
+          const file = queue.shift();
           if (events.signal.aborted) return;
-          status.textContent = "checking " + file.name;
-          if (file.size > 32 * 1024 * 1024) throw new Error("choose the .vsix files linked above.");
+          status.textContent = "checking files";
+          if (file.size > 32 * 1024 * 1024) throw new Error("choose the files linked above.");
           const bytes = await file.arrayBuffer();
           const hash = await digest(bytes);
-          if (!packages.some(item => item.hash === hash)) throw new Error("choose the .vsix files linked above.");
+          if (!packages.some(item => item.hash === hash)) throw new Error("choose the files linked above.");
           if (events.signal.aborted) return;
           local.set(hash, bytes);
+          links.get(hash)?.remove();
           await cache(hash, bytes).catch(() => {});
           const next = packages.find(item => !local.has(item.hash));
           if (!next) return resolve();
-          status.textContent = "please add the " + next.title;
+          instruction.textContent = "drop the remaining file here.";
+          status.textContent = "";
         }
       } catch (error) {
         status.textContent = error.message;
       } finally {
         picker.value = "";
         select.disabled = false;
+        if (queue.length && !events.signal.aborted && local.size < packages.length) void read([]);
       }
     }
-    panel.addEventListener("dragover", event => {
+    document.addEventListener("drop", event => {
+      const files = Array.from(event.dataTransfer.files);
+      if (!files.length || !files.every(file => /\.vsix$/i.test(file.name))) return;
       event.preventDefault();
-      event.stopPropagation();
-    }, options);
-    panel.addEventListener("drop", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      void read(Array.from(event.dataTransfer.files));
-    }, options);
+      event.stopImmediatePropagation();
+      document.querySelector(".linkform").classList.remove("dragging");
+      void read(files);
+    }, {...options, capture: true});
     select.onclick = () => picker.click();
     picker.onchange = () => read(Array.from(picker.files));
-    cancel.onclick = () => reject(new Error("Microsoft C++ setup cancelled."));
+    cancel.onclick = () => reject(new Error("setup cancelled."));
     signal.addEventListener("abort", () => reject(signal.reason), options);
   }).finally(() => {
     events.abort();
@@ -114,7 +124,7 @@ async function load(signal, progress) {
   signal.throwIfAborted();
   if (local.size !== packages.length) await promptfiles(signal, progress);
   signal.throwIfAborted();
-  progress("unpacking Microsoft C++ headers and libraries");
+  progress("preparing converter");
   const [includes, libs] = await Promise.all(packages.map(item => JSZip.loadAsync(local.get(item.hash))));
   const headers = new Map();
   const libraries = new Map();

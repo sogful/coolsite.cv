@@ -82,7 +82,7 @@ async function setup(signal, progress) {
   const {msvc} = await import("./msvc.js");
   const {windows} = await import("./windows.js");
   const runtime = await msvc(signal, progress);
-  progress("loading the Windows and Geode SDKs");
+  progress("loading converter");
   const [system, headers, libraries] = await Promise.all([
     windows(signal, progress),
     unpack(new URL("../../runtime/sdk.gz", import.meta.url), signal),
@@ -96,7 +96,7 @@ async function setup(signal, progress) {
   const key = "pch-18.1.8-geode6-22091-1";
   let pch = await cache(key).catch(() => null);
   if (!(pch instanceof Uint8Array) || decoder.decode(pch.subarray(0, 4)) !== "CPCH") {
-    progress("precompiling Geode headers for the first build");
+    progress("finishing setup");
     pch = await precompile(headers, signal);
     await cache(key, pch).catch(() => {});
   }
@@ -116,14 +116,14 @@ export async function nativebuild(project, api, sources, signal, progress) {
   for (const name of api.headers.keys()) extra.add("-I/deps/" + name.split("/")[0] + "/include");
   for (const [index, source] of sources.entries()) {
     const output = "out/" + index + ".obj";
-    progress("compiling " + source + " (" + (index + 1) + "/" + sources.length + ")");
+    progress("converting (" + (index + 1) + "/" + sources.length + ")");
     const args = [...flags, ...extra, "-include-pch", "/common.pch", "-include", "/project/build.hpp",
       "-emit-obj", "-x", "c++", "/project/" + source, "-o", "/" + output];
     const object = await invoke("clang", args, headers, output, signal);
     libraries.set(output, object.output);
   }
 
-  progress("linking the Windows DLL");
+  progress("finishing conversion");
   const output = "out/" + api.manifest.id + ".dll";
   const args = ["/dll", "/machine:x64", "/incremental:no", "/opt:ref", "/opt:icf", "/libpath:lib",
     "/out:" + output, "/implib:out/mod.lib", ...libraries.keys()];

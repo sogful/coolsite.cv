@@ -214,11 +214,11 @@ async function load(signal, progress) {
         active.throwIfAborted();
         await extract(bytes, offset, files);
       }
-      progress(`loading Windows SDK (${++count}/${jobs.length})`);
+      progress(`loading converter (${++count}/${jobs.length})`);
     }
   }
   try {
-    progress("loading Windows SDK (7.7mb on first use)");
+    progress("loading converter (7.7mb on first use)");
     await Promise.all(Array.from({length: 5}, run));
     return {headers, libraries};
   } finally {

@@ -28,7 +28,7 @@
     <section class="gdpane inputpanel">
       <div class="targets">
         <div class="fieldlabel">
-          <span class="optionlabel">target game version</span>
+          <span class="optionlabel">game version</span>
           <select class="gdinput game">
             <option value="2.2091">2.2091 (Geode v6)</option>
             <option value="2.2081">2.2081 (Geode v5)</option>
@@ -50,20 +50,20 @@
 
       <form class="linkform">
         <label class="fieldlabel">
-          <span>Geode mod or GitHub repository link</span>
+          <span>Geode or GitHub link</span>
           <input class="modlink gdinput" type="text" inputmode="url" required
             spellcheck="false" autocapitalize="off" placeholder="https://geode-sdk.org/mods/...">
         </label>
-        <button class="gdbutton" type="submit">convert</button>
+        <button class="gdbutton" type="submit"><gold>convert</gold></button>
       </form>
       <section class="msvc" hidden></section>
-      <p class="supportnote" hidden>underlined versions have a matching build for every selected mod.</p>
+      <p class="supportnote" hidden>underlined versions already work.</p>
     </section>
 
     <section class="results" hidden>
       <div class="resultshead">
         <h2><gold>results</gold></h2>
-        <button class="gdbutton clear" type="button">clear all</button>
+        <button class="gdbutton clear" type="button"><gold>clear all</gold></button>
       </div>
       <ul class="mods"></ul>
     </section>

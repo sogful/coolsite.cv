@@ -20,20 +20,27 @@ let queue = Promise.resolve();
 function support() {
   const platform = platformpicker.value;
   const loaded = [...rows].filter(row => row.packageinfo);
-  document.querySelector(".supportnote").hidden = !loaded.length;
   for (const option of gamepicker.options) {
     const supported = loaded.length && loaded.every(row =>
       localbuild(row.packageinfo, option.value, platform).matches ||
       indexbuild(row.builds ?? [], row.packageinfo.mod, option.value, platform));
     option.classList.toggle("official", Boolean(supported));
   }
+  document.querySelector(".supportnote").hidden = !gamepicker.querySelector(".official");
+}
+
+function goldbutton(control, name) {
+  const label = document.createElement("gold");
+  label.className = "gdgold";
+  setgoldtext(label, name);
+  control.className = "gdbutton";
+  control.append(label);
 }
 
 function button(row, name, click) {
   const control = document.createElement("button");
   control.type = "button";
-  control.className = "gdbutton";
-  control.textContent = name;
+  goldbutton(control, name);
   control.addEventListener("click", click);
   row.actions.append(control);
 }
@@ -66,8 +73,7 @@ function choose(row, choices, active) {
     item.append(link);
     const select = document.createElement("button");
     select.type = "button";
-    select.className = "gdbutton";
-    select.textContent = "use repo";
+    goldbutton(select, "use repo");
     select.addEventListener("click", () => build(row, choice.url, active));
     item.append(select);
     row.actions.append(item);
@@ -120,12 +126,11 @@ async function build(row, url, active) {
     const output = await pending;
     if (!active()) return;
     row.converted = URL.createObjectURL(output.blob);
-    const target = output.native ? "Geode 6.1.0" : "Geode 6.0.0";
-    let message = "compiled " + output.version + " for Windows, GD 2.2091 and " + target + ". experimental build.";
-    if (output.native) message += " only install mods from sources you trust.";
-    if (output.dependencies?.length) message += " convert and install the dependencies below too.";
+    let message = "converted " + output.version + " (experimental)";
+    if (output.native) message += ". only install mods you trust.";
+    if (output.dependencies?.length) message += " also install the mods below.";
     report(row, message);
-    action(row, "download .geode", row.converted, {button: true, filename: mod.id + ".geode"});
+    action(row, "download", row.converted, {button: true, filename: mod.id + ".geode"});
     action(row, "source", project.url + "/tree/" + project.ref);
     for (const id of output.dependencies ?? []) {
       button(row, "convert " + id, () => add(parselink("https://geode-sdk.org/mods/" + id)));
@@ -133,13 +138,13 @@ async function build(row, url, active) {
   } catch (error) {
     if (!active()) return;
     const details = error.message || "the compiler stopped.";
-    const first = details.split("\n").find(line => /(?:fatal )?error:/i.test(line));
-    report(row, "build failed. " + (first || details.split("\n")[0]));
-    if (details.includes("\n")) {
+    const technical = details.includes("\n") || details.length > 120 || /error:|\.cpp\b/i.test(details);
+    report(row, technical ? "couldn't convert this mod." : details);
+    if (technical) {
       const log = document.createElement("details");
       log.className = "diagnostics";
       const title = document.createElement("summary");
-      title.textContent = "compiler output";
+      title.textContent = "details";
       const code = document.createElement("pre");
       code.textContent = details;
       log.append(title, code);
@@ -153,9 +158,9 @@ async function build(row, url, active) {
 
 function action(row, label, url, {button = false, filename} = {}) {
   const link = document.createElement("a");
-  link.textContent = label;
   link.href = url;
-  if (button) link.className = "gdbutton";
+  if (button) goldbutton(link, label);
+  else link.textContent = label;
   if (filename) link.download = filename;
   row.actions.append(link);
 }
@@ -188,18 +193,15 @@ async function show(row) {
   const platformname = platformpicker.selectedOptions[0].textContent;
   const target = `${game} on ${platformname}`;
   const local = localbuild(packageinfo, game, platform);
-  const originaltarget = mod.gd?.[platform] ?? local.declared;
-  const gameinfo = originaltarget === "*" ? "any game version" : originaltarget;
-  row.metadata.textContent = [mod.id, mod.version, `Geode ${mod.geode.replace(/^v/i, "")}`, gameinfo].filter(Boolean).join(" · ");
-
+  row.metadata.textContent = mod.id;
   if (row.converted) URL.revokeObjectURL(row.converted);
   row.converted = null;
   const signal = controller.signal;
   const lookup = row.builds ?? fetchreleases(mod.id);
   if (local.matches) {
-    report(row, "the package already targets " + target + ".");
+    report(row, "already compatible.");
     row.url ??= URL.createObjectURL(file);
-    action(row, "download original", row.url, {button: true, filename: mod.id + ".geode"});
+    action(row, "download", row.url, {button: true, filename: mod.id + ".geode"});
   } else {
     report(row, "checking Geode releases for " + target);
   }
@@ -211,8 +213,8 @@ async function show(row) {
     if (local.matches) return;
     const release = indexbuild(builds, mod, game, platform);
     if (release) {
-      report(row, "official build v" + release.version + " for " + target + " requires Geode " + release.geode + ".");
-      action(row, "download index build", downloadurl(release), {button: true});
+      report(row, "official build v" + release.version + " · Geode " + release.geode);
+      action(row, "download", downloadurl(release), {button: true});
       return;
     }
   } catch {
@@ -230,7 +232,7 @@ async function show(row) {
   if (!github(source)) source = await indexsource(mod.id, signal).catch(() => null) || source;
   if (!active()) return;
   if (game !== "2.2091" || platform !== "win") {
-    report(row, "no official build for " + target + ". browser compilation supports Windows on GD 2.2091.");
+    report(row, "no release for " + target + ". try GD 2.2091 on Windows.");
     if (source) action(row, "mod source", source);
     return;
   }
@@ -242,7 +244,7 @@ async function show(row) {
 
 async function load(row) {
   const signal = controller.signal;
-  report(row, row.input.kind === "repo" ? "reading mod.json" : "reading mod");
+  report(row, "reading mod");
   try {
     const info = await resolveinput(row.input, signal, fetchreleases);
     if (signal.aborted) return;

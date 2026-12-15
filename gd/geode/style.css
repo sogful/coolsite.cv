@@ -42,9 +42,9 @@
 
 .fieldlabel .optionvalue { font-size: min(var(--gdlabelsize), 1.375rem); }
 
-.game .official,
-.game:has(.official:checked) + .optionstepper .optionvalue {
-  text-decoration: underline solid currentColor; text-underline-offset: .12em;
+.game .official { text-decoration: underline; }
+.game:has(.official:checked) + .optionstepper .optionvalue:not(.optionmeasure) {
+  box-shadow: 0 2px #fff;
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -56,6 +56,12 @@
 .modlink {
   min-inline-size: 0; min-block-size: 40px;
   padding: 6px 10px; cursor: text;
+}
+.converter input.gdinput::placeholder {
+  color: currentColor; opacity: .5;
+}
+.converter input.gdinput:focus {
+  outline: none; border-color: #e7a565;
 }
 .linkform.dragging .modlink {
   outline: 2px solid var(--gdfocus); outline-offset: 2px;
@@ -108,7 +114,7 @@
   margin-block-start: 18px; padding-block-start: 12px;
   border-top: 2px solid #633421; overflow-wrap: anywhere;
 }
-.msvc .downloads a { text-decoration: underline; }
+.msvc .downloads { margin-block: 6px 10px; }
 .msvc .packageinfo:not(:empty) {
   margin-block-start: 8px; font-size: .9em;
 }
