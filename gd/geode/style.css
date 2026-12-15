@@ -41,6 +41,7 @@
   min-inline-size: 0; font-size: var(--gdreadsize);
 }
 
+.targets .optionstepper { min-height: 52px; }
 .fieldlabel .optionvalue { font-size: min(var(--gdlabelsize), 1.375rem); }
 
 .game .official { text-decoration: underline; }
@@ -106,6 +107,7 @@
 
 .converter .supportnote {
   opacity: .5; font-size: .9rem;
+  text-wrap: balance;
 }
 
 .msvc {

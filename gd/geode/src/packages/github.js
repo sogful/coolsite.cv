@@ -175,7 +175,11 @@ export async function readrepo(url, signal, mod) {
       }
     };
   }
-  if (!found) throw new Error(`GitHub could not find the public repository ${name}.`);
+  if (!found) {
+    const error = new Error(`GitHub could not find the public repository ${name}..`);
+    error.missingrepo = true;
+    throw error;
+  }
   if (!mod) throw new Error(`no readable mod.json found in ${name}.`);
   throw new Error(`no mod.json in ${name} matches ${mod.id}.`);
 }

@@ -102,6 +102,7 @@ async function search(row, active) {
 
 async function build(row, url, active) {
   if (!active()) return;
+  const automatic = !row.chosen && !row.packageinfo.repo;
   row.chosen = url;
   const {mod} = row.packageinfo;
   const signal = controller.signal;
@@ -133,6 +134,17 @@ async function build(row, url, active) {
     }
   } catch (error) {
     if (!active()) return;
+    if (automatic && error.missingrepo) {
+      if (mod.id === "zilko.xdbot" && mod.version.replace(/^v/i, "") === "2.4.0") {
+        report(row, "the original repo is unavailable.. use this fork?");
+        choose(row, [{
+          name: "azzyr/xdBot",
+          url: "https://github.com/azzyr/xdBot/tree/453ad537459f94f06319965ccde0b6c0bc88b0f6"
+        }], active);
+        return;
+      }
+      return search(row, active);
+    }
     const details = error.message || "the compiler stopped.";
     const technical = details.includes("\n") || details.length > 120 || /error:|\.cpp\b/i.test(details);
     report(row, technical ? "couldn't convert this mod.." : details);
