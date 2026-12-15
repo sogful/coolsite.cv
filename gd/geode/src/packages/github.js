@@ -134,7 +134,7 @@ async function download(snapshot, match, signal, progress) {
     for (const entry of queue) {
       const bytes = await raw(snapshot.base, entry, combined);
       files.set(entry.path.slice(match.root.length), bytes);
-      progress?.(`downloading source files (${files.size}/${entries.length + 1})`);
+      progress?.("downloading source files", files.size, entries.length + 1, "steps");
     }
   }
   try {

@@ -8,10 +8,8 @@ const linkfield = document.querySelector(".modlink");
 const gamepicker = document.querySelector(".game");
 const platformpicker = document.querySelector(".platform");
 const results = document.querySelector(".results");
-const list = document.querySelector(".mods");
 const template = document.querySelector(".modrow");
-const clear = document.querySelector(".clear");
-const rows = new Set();
+let selected;
 const lookups = new Map();
 let controller = new AbortController();
 let revision = 0;
@@ -19,11 +17,10 @@ let queue = Promise.resolve();
 
 function support() {
   const platform = platformpicker.value;
-  const loaded = [...rows].filter(row => row.packageinfo);
   for (const option of gamepicker.options) {
-    const supported = loaded.length && loaded.every(row =>
-      localbuild(row.packageinfo, option.value, platform).matches ||
-      indexbuild(row.builds ?? [], row.packageinfo.mod, option.value, platform));
+    const supported = selected?.packageinfo && (
+      localbuild(selected.packageinfo, option.value, platform).matches ||
+      indexbuild(selected.builds ?? [], selected.packageinfo.mod, option.value, platform));
     option.classList.toggle("official", Boolean(supported));
   }
   document.querySelector(".supportnote").hidden = !gamepicker.querySelector(".official");
@@ -67,13 +64,13 @@ function choose(row, choices, active) {
     item.className = "candidate";
     const link = document.createElement("a");
     link.href = choice.url;
-    link.textContent = choice.name;
+    link.textContent = "@" + choice.name;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     item.append(link);
     const select = document.createElement("button");
     select.type = "button";
-    goldbutton(select, "use repo");
+    goldbutton(select, "this one");
     select.addEventListener("click", () => build(row, choice.url, active));
     item.append(select);
     row.actions.append(item);
@@ -90,11 +87,11 @@ function choose(row, choices, active) {
 }
 
 async function search(row, active) {
-  report(row, "searching GitHub repositories");
+  report(row, "searching GitHub..");
   try {
     const choices = await searchrepos(row.packageinfo.mod, controller.signal);
     if (!active()) return;
-    report(row, choices.length ? "which repository contains this mod?" : "no matching repositories found.");
+    report(row, choices.length ? "which repository contains this mod?" : "no matching repositories found..");
     choose(row, choices, active);
   } catch (error) {
     if (!active()) return;
@@ -108,15 +105,15 @@ async function build(row, url, active) {
   row.chosen = url;
   const {mod} = row.packageinfo;
   const signal = controller.signal;
-  const progress = message => {
-    if (active()) row.message.textContent = message;
+  const progress = (message, current, total, unit) => {
+    if (active()) update(row, message, current, total, unit);
   };
   report(row, "loading source");
   try {
     const repo = row.packageinfo.repo;
     const project = repo ? await repo.load(signal, progress) : await fetchrepo(url, mod, signal, progress);
     if (!active()) return;
-    progress("waiting to compile");
+    progress("waiting to convert..");
     const run = () => {
       signal.throwIfAborted();
       return rebuild(project, mod, signal, progress);
@@ -130,8 +127,7 @@ async function build(row, url, active) {
     if (output.native) message += ". only install mods you trust.";
     if (output.dependencies?.length) message += " also install the mods below.";
     report(row, message);
-    action(row, "download", row.converted, {button: true, filename: mod.id + ".geode"});
-    action(row, "source", project.url + "/tree/" + project.ref);
+    download(row, row.converted, mod.id + ".geode");
     for (const id of output.dependencies ?? []) {
       button(row, "convert " + id, () => add(parselink("https://geode-sdk.org/mods/" + id)));
     }
@@ -139,7 +135,7 @@ async function build(row, url, active) {
     if (!active()) return;
     const details = error.message || "the compiler stopped.";
     const technical = details.includes("\n") || details.length > 120 || /error:|\.cpp\b/i.test(details);
-    report(row, technical ? "couldn't convert this mod." : details);
+    report(row, technical ? "couldn't convert this mod.." : details);
     if (technical) {
       const log = document.createElement("details");
       log.className = "diagnostics";
@@ -150,23 +146,46 @@ async function build(row, url, active) {
       log.append(title, code);
       row.actions.append(log);
     }
-    action(row, "source", url);
     button(row, "retry", () => build(row, url, active));
     if (!row.packageinfo.repo) button(row, "find another repo", () => search(row, active));
   }
 }
 
-function action(row, label, url, {button = false, filename} = {}) {
+function download(row, url, filename) {
   const link = document.createElement("a");
   link.href = url;
-  if (button) goldbutton(link, label);
-  else link.textContent = label;
+  goldbutton(link, "download");
   if (filename) link.download = filename;
   row.actions.append(link);
 }
 
+function update(row, message, current, total, unit) {
+  const track = row.track;
+  if (row.message.textContent !== message) row.message.textContent = message;
+  track.hidden = current === undefined;
+  if (track.hidden) return;
+  track.classList.toggle("working", !total);
+  if (!total) {
+    track.removeAttribute("aria-valuenow");
+    track.setAttribute("aria-valuetext", message);
+    return;
+  }
+  const format = value => unit === "bytes" ? (value / 1048576).toFixed(1) + "mb" : String(value);
+  const fraction = Math.min(1, current / total);
+  const value = format(current);
+  const target = format(total);
+  if (row.loaded.textContent !== value) {
+    row.loaded.textContent = value;
+    track.style.setProperty("--halfsize", row.loaded.offsetWidth / 2 + "px");
+  }
+  if (row.total.textContent !== target) row.total.textContent = target;
+  track.style.setProperty("--gdprogress", fraction * 100 + "%");
+  track.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
+  track.setAttribute("aria-valuetext", message + " " + value + " of " + target);
+}
+
 function report(row, message) {
-  row.message.textContent = message;
+  update(row, message);
   row.actions.replaceChildren();
 }
 
@@ -185,7 +204,7 @@ function fetchreleases(id) {
 
 async function show(row) {
   const current = revision;
-  const active = () => current === revision && rows.has(row);
+  const active = () => current === revision && selected === row;
   const {packageinfo} = row;
   const {mod, file} = packageinfo;
   const game = gamepicker.value;
@@ -194,14 +213,13 @@ async function show(row) {
   const target = `${game} on ${platformname}`;
   const local = localbuild(packageinfo, game, platform);
   row.metadata.textContent = mod.id;
-  if (row.converted) URL.revokeObjectURL(row.converted);
   row.converted = null;
   const signal = controller.signal;
   const lookup = row.builds ?? fetchreleases(mod.id);
   if (local.matches) {
     report(row, "already compatible.");
     row.url ??= URL.createObjectURL(file);
-    action(row, "download", row.url, {button: true, filename: mod.id + ".geode"});
+    download(row, row.url, mod.id + ".geode");
   } else {
     report(row, "checking Geode releases for " + target);
   }
@@ -213,8 +231,8 @@ async function show(row) {
     if (local.matches) return;
     const release = indexbuild(builds, mod, game, platform);
     if (release) {
-      report(row, "official build v" + release.version + " · Geode " + release.geode);
-      action(row, "download", downloadurl(release), {button: true});
+      report(row, "official build v" + release.version + " (Geode " + release.geode + ")");
+      download(row, downloadurl(release));
       return;
     }
   } catch {
@@ -233,7 +251,6 @@ async function show(row) {
   if (!active()) return;
   if (game !== "2.2091" || platform !== "win") {
     report(row, "no release for " + target + ". try GD 2.2091 on Windows.");
-    if (source) action(row, "mod source", source);
     return;
   }
   if (github(source)) await build(row, source, active);
@@ -244,7 +261,7 @@ async function show(row) {
 
 async function load(row) {
   const signal = controller.signal;
-  report(row, "reading mod");
+  report(row, "reading mod..");
   try {
     const info = await resolveinput(row.input, signal, fetchreleases);
     if (signal.aborted) return;
@@ -260,32 +277,49 @@ async function load(row) {
   }
 }
 
-function add(input) {
+function reset() {
+  controller.abort();
+  controller = new AbortController();
+  lookups.clear();
+  revision++;
+  if (selected?.converted) URL.revokeObjectURL(selected.converted);
+}
+
+function add(input, remaining = []) {
+  reset();
+  if (selected?.url) URL.revokeObjectURL(selected.url);
   const element = template.content.firstElementChild.cloneNode(true);
   const row = {
     input,
     name: element.querySelector(".modname"),
     metadata: element.querySelector(".metadata"),
     message: element.querySelector(".message"),
+    track: element.querySelector(".modprogress"),
+    loaded: element.querySelector(".loadedsize"),
+    total: element.querySelector(".totalsize"),
     actions: element.querySelector(".actions")
   };
   row.name.textContent = input.name || input.id || input.filename || new URL(input.url).pathname.split("/").filter(Boolean).at(-1);
-  rows.add(row);
-  list.append(element);
+  selected = row;
+  support();
+  results.replaceChildren(element);
+  if (remaining.length) {
+    const next = document.createElement("button");
+    next.type = "button";
+    goldbutton(next, "next mod (" + remaining.length + ")");
+    next.onclick = () => add(remaining[0], remaining.slice(1));
+    element.append(next);
+  }
   results.hidden = false;
   void load(row);
 }
 
 function retarget() {
-  controller.abort();
-  controller = new AbortController();
-  lookups.clear();
-  revision++;
+  reset();
   support();
-  for (const row of rows) {
-    if (row.packageinfo) void show(row);
-    else void load(row);
-  }
+  if (!selected) return;
+  if (selected.packageinfo) void show(selected);
+  else void load(selected);
 }
 
 gamepicker.addEventListener("change", retarget);
@@ -330,25 +364,6 @@ window.addEventListener("drop", cleardrag, true);
 document.addEventListener("drop", event => {
   if (!event.dataTransfer?.files.length) return;
   event.preventDefault();
-  for (const file of event.dataTransfer.files) add(file);
-});
-
-/*//////////////////////////////////////////////////////////////////////*/
-
-clear.addEventListener("click", () => {
-  controller.abort();
-  controller = new AbortController();
-  revision++;
-  for (const row of rows) {
-    if (row.url) URL.revokeObjectURL(row.url);
-    if (row.converted) URL.revokeObjectURL(row.converted);
-  }
-  lookups.clear();
-  rows.clear();
-  support();
-  linkfield.value = "";
-  linkfield.setCustomValidity("");
-  list.replaceChildren();
-  results.hidden = true;
-  linkfield.focus();
+  const [input, ...remaining] = event.dataTransfer.files;
+  add(input, remaining);
 });

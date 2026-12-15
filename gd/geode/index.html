@@ -38,6 +38,7 @@
             <option value="2.2081">2.2081 (Geode v5)</option>
             <option value="2.2074">2.2074 (Geode v4)</option>
           </select>
+          <p class="supportnote" hidden>(note that underlined game versions already exist)</p>
         </div>
         <div class="fieldlabel">
           <span class="optionlabel">platform</span>
@@ -61,16 +62,9 @@
         <button class="gdbutton" type="submit"><gold>convert</gold></button>
       </form>
       <section class="msvc" hidden></section>
-      <p class="supportnote" hidden>(note that underlined game versions already exist)</p>
     </section>
 
-    <section class="results" hidden>
-      <div class="resultshead">
-        <h2><gold>results</gold></h2>
-        <button class="gdbutton clear" type="button"><gold>clear all</gold></button>
-      </div>
-      <ul class="mods"></ul>
-    </section>
+    <section class="results" hidden></section>
   </main>
 
   <div class="fileoverlay" popover="manual" aria-hidden="true">
@@ -78,16 +72,20 @@
   </div>
 
   <template class="modrow">
-    <li class="gdpane mod">
+    <article class="gdpane mod">
       <div class="summary">
-        <h3 class="modname"></h3>
+        <h2 class="modname"></h2>
         <p class="metadata"></p>
       </div>
       <div class="outcome">
         <p class="message" role="status"></p>
+        <div class="modprogress gdslider" role="progressbar" title="conversion progress" aria-valuemin="0" aria-valuemax="100" hidden>
+          <span class="loadedsize" aria-hidden="true"></span>
+          <span class="totalsize" aria-hidden="true"></span>
+        </div>
         <div class="actions"></div>
       </div>
-    </li>
+    </article>
   </template>
 </body>
 </html>
