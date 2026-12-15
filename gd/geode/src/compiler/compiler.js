@@ -28,9 +28,14 @@ async function download(name, signal, update) {
 }
 
 export function downloadtools(signal, update) {
+  const controller = new AbortController();
+  const scoped = AbortSignal.any([signal, controller.signal, AbortSignal.timeout(180000)]);
   return Promise.all(["clang", "lld"].map(tool =>
-    Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal, update)))
-  ));
+    Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, scoped, update)))
+  )).catch(error => {
+    controller.abort();
+    throw error;
+  });
 }
 
 /*//////////////////////////////////////////////////////////////////////*/
@@ -61,8 +66,7 @@ async function run(tool, [script, binary], input, signal, progress) {
 }
 
 export async function compile(source, signal, progress) {
-  const scoped = AbortSignal.any([signal, AbortSignal.timeout(180000)]);
-  const [clang, lld] = await downloadtools(scoped, meter(progress, toolsize));
+  const [clang, lld] = await downloadtools(signal, meter(progress, toolsize));
   const object = await run("clang", clang, source, signal, progress);
   const output = await run("lld", lld, object, signal, progress);
   progress("converting mod", 2, 2, "steps");
