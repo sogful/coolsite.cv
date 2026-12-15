@@ -1,0 +1,121 @@
+import {download} from "./compiler.js";
+
+const decoder = new TextDecoder();
+const flags = [
+  "-cc1", "-triple", "x86_64-pc-windows-msvc19.44.35207", "-std=c++23", "-fms-extensions",
+  "-fms-compatibility", "-fms-compatibility-version=19.44", "-fdelayed-template-parsing",
+  "-fexceptions", "-fcxx-exceptions", "-fms-volatile", "-fno-use-cxa-atexit",
+  "-fno-autolink", "-fno-validate-pch", "-ferror-limit", "8", "-w", "-O1",
+  "-D_MT", "-D_DLL", "-DWIN32", "-D_WINDOWS", "-DNOMINMAX", "-DNDEBUG",
+  "-D_HAS_ITERATOR_DEBUGGING=0", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH",
+  "-DARC_FEATURE_TIME=1", "-DMAT_JSON_DYNAMIC=1", "-DGEODE_COMP_GD_VERSION=22091",
+  "-DGEODE_GD_VERSION=2.2091", '-DGEODE_GD_VERSION_STRING="2.2091"',
+  ...["i0", "i0/Geode/cocos/include", "i0/Geode/cocos/extensions", "i0/Geode/fmod",
+    "i4", "i5", "i6", "i7", "i8", "i9", "i10", "i11", "i12", "clang", "vc", "ucrt", "shared", "um", "winrt"
+  ].map(name => "-I/" + name)
+];
+
+export async function unpack(url, signal) {
+  const response = await fetch(url, {signal});
+  if (!response.ok) throw new Error("could not download " + url);
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const bytes = await new Response(stream).arrayBuffer();
+  const view = new DataView(bytes);
+  const files = new Map();
+  let offset = 0;
+  while (offset < bytes.byteLength) {
+    const size = view.getUint32(offset, true);
+    const length = view.getUint32(offset + 4, true);
+    offset += 8;
+    const name = decoder.decode(new Uint8Array(bytes, offset, size));
+    offset += size;
+    files.set(name, new Uint8Array(bytes, offset, length));
+    offset += length;
+  }
+  return files;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+const tools = new Map();
+
+async function invoke(program, args, files, output, signal) {
+  const tool = program === "clang" ? "clang" : "lld";
+  if (!tools.has(tool)) {
+    const data = await Promise.all([".js", ".wasm"].map(suffix => download(tool + suffix, signal)));
+    tools.set(tool, data);
+  }
+  const [script, binary] = tools.get(tool);
+  const worker = new Worker(new URL("./nativeworker.js", import.meta.url));
+  const scoped = AbortSignal.any([signal, AbortSignal.timeout(300000)]);
+  try {
+    scoped.throwIfAborted();
+    return await new Promise((resolve, reject) => {
+      scoped.onabort = () => reject(scoped.reason);
+      worker.onerror = event => reject(new Error(event.message || program + " stopped."));
+      worker.onmessage = ({data}) => {
+        if (data.error) reject(new Error(data.error));
+        else resolve(data);
+      };
+      worker.postMessage({script, binary, program, args, files, output});
+    });
+  } finally {
+    scoped.onabort = null;
+    worker.terminate();
+  }
+}
+
+export async function precompile(headers, signal) {
+  const output = "common.pch";
+  const args = [...flags, "-emit-pch", "-x", "c++-header", "/common.hpp", "-o", "/" + output];
+  return (await invoke("clang", args, headers, output, signal)).output;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+let cached;
+
+async function setup(signal, progress) {
+  const {msvc} = await import("./msvc.js");
+  const {windows} = await import("./windows.js");
+  const runtime = await msvc(signal, progress);
+  progress("loading the Windows and Geode SDKs");
+  const [system, headers, libraries] = await Promise.all([
+    windows(signal, progress),
+    unpack(new URL("../../runtime/sdk.gz", import.meta.url), signal),
+    unpack(new URL("../../runtime/libs.gz", import.meta.url), signal)
+  ]);
+  for (const sdk of [system, runtime]) {
+    for (const [path, bytes] of sdk.headers) headers.set(path, bytes);
+    for (const [path, bytes] of sdk.libraries) libraries.set(path, bytes);
+  }
+  progress("precompiling Geode headers for this tab");
+  headers.set("common.pch", await precompile(headers, signal));
+  return {headers, libraries};
+}
+
+export async function nativebuild(project, api, sources, signal, progress) {
+  if (!cached) cached = await setup(signal, progress);
+  const headers = new Map(cached.headers);
+  const libraries = new Map(cached.libraries);
+  for (const [name, value] of project) headers.set("project/" + name, value);
+  for (const [name, value] of api.headers) headers.set("deps/" + name, value);
+  for (const [name, value] of api.libraries) libraries.set("lib/" + name, value);
+
+  const extra = new Set(["-I/project", "-I/project/src", "-I/project/include", "-I/project/src/include", "-I/deps"]);
+  for (const name of api.headers.keys()) extra.add("-I/deps/" + name.split("/")[0] + "/include");
+  for (const [index, source] of sources.entries()) {
+    const output = "out/" + index + ".obj";
+    progress("compiling " + source + " (" + (index + 1) + "/" + sources.length + ")");
+    const args = [...flags, ...extra, "-include-pch", "/common.pch", "-include", "/project/build.hpp",
+      "-emit-obj", "-x", "c++", "/project/" + source, "-o", "/" + output];
+    const object = await invoke("clang", args, headers, output, signal);
+    libraries.set(output, object.output);
+  }
+
+  progress("linking the Windows DLL");
+  const output = "out/mod.dll";
+  const args = ["/dll", "/machine:x64", "/incremental:no", "/opt:ref", "/opt:icf", "/libpath:lib",
+    "/out:" + output, "/implib:out/mod.lib", ...libraries.keys()];
+  return invoke("lld-link", args, libraries, output, signal);
+}

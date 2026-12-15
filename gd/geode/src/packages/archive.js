@@ -107,7 +107,7 @@ async function zstandard(blob, length) {
     if (declared !== length) throw fail();
   }
 
-  const {Decompress: decoder} = await import("./vendor/fzstd.js");
+  const {Decompress: decoder} = await import("../../../../assets/static/js/fzstd.js");
   const output = new Uint8Array(length);
   let written = 0;
   const stream = new decoder(chunk => {

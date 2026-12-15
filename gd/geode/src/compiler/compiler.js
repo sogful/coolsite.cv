@@ -6,7 +6,7 @@ const checksums = {
   "lld.wasm": "1kN9a4A2y+t6HLVLvUBHtRyEq6NQm07ilI9oJoveZkk="
 };
 
-async function download(name, signal) {
+export async function download(name, signal) {
   const response = await fetch(tools + name, {
     signal,
     integrity: "sha256-" + checksums[name],

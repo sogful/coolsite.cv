@@ -81,7 +81,7 @@ export function translate(files, bindings) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 async function asset(name, signal) {
-  const response = await fetch(new URL("./runtime/" + name, import.meta.url), {signal});
+  const response = await fetch(new URL("../../runtime/" + name, import.meta.url), {signal});
   if (!response.ok) throw new Error("could not download " + name);
   return response;
 }
@@ -90,11 +90,17 @@ export async function rebuild(project, mod, signal, progress) {
   const {files} = project;
   const manifest = JSON.parse(decoder.decode(files.get("mod.json")));
   if (manifest.id !== mod.id) throw new Error("the source has a different mod id.");
-  if (manifest.api || manifest["early-load"]) throw new Error("this mod needs a native API or early loading.");
+  const native = async () => {
+    const {buildnative} = await import("./native.js");
+    return buildnative(project, signal, progress);
+  };
+  if (manifest.api || manifest["early-load"] || Object.keys(manifest.resources ?? {}).length) return native();
   const bindings = await (await asset("bindings.hpp", signal)).text();
-  const source = translate(files, bindings);
-  if (manifest.resources && Object.keys(manifest.resources).length) {
-    throw new Error("this mod needs a native Geode resource build.");
+  let source;
+  try {
+    source = translate(files, bindings);
+  } catch {
+    return native();
   }
   const {compile} = await import("./compiler.js");
   const wasm = await compile(source, signal, progress);

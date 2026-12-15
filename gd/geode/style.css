@@ -11,11 +11,14 @@
   padding-block: 24px 50px;
 }
 
-.converter header { margin-block-end: 24px; }
+.converter header {
+  margin-block-end: 24px; text-align: center;
+}
 
-.converter h1 {
-  margin: 12px 0 0;
-  font-size: clamp(44px, 10vw, 84px); line-height: 1.08;
+.converter .pagetitle {
+  margin: 0; line-height: 1;
+  font-size: min(8.1vw, 60px); font-weight: 400;
+  white-space: nowrap;
 }
 
 .converter p {

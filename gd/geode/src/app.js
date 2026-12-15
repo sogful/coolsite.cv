@@ -1,7 +1,7 @@
-import {parselink, resolveinput} from "./links.js";
-import {downloadurl, indexbuild, indexsource, localbuild, releases, sourcelink} from "./builds.js";
-import {searchrepos, fetchrepo} from "./github.js";
-import {rebuild} from "./convert.js";
+import {parselink, resolveinput} from "./packages/links.js";
+import {downloadurl, indexbuild, indexsource, localbuild, releases, sourcelink} from "./packages/builds.js";
+import {searchrepos, fetchrepo} from "./packages/github.js";
+import {rebuild} from "./compiler/convert.js";
 
 const form = document.querySelector(".linkform");
 const linkfield = document.querySelector(".modlink");

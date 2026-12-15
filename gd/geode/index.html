@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>mod converter</title>
-  <meta name="description" content="oh yeah baby!!">
+  <meta name="description" content="find a compatible Geode release or compile a mod for Geometry Dash 2.2091.">
+  <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/oxygene.woff2" crossorigin>
   <link rel="icon" href="../assets/images/favicons/gd.png">
   <link rel="stylesheet" href="../src/global.css">
   <link rel="stylesheet" href="../src/lettering.css">
@@ -16,12 +17,12 @@
   <script src="../src/lettering.js" defer></script>
   <script src="../src/options.js" defer></script>
   <script src="../../assets/static/js/jszip.js" defer></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="src/app.js"></script>
 </head>
 <body class="gdtheme geodepage">
   <main class="converter">
     <header>
-      <h1><oxygene>mod converter</oxygene></h1>
+      <h1 class="pagetitle"><oxygene class="gdlogo">mod converter</oxygene></h1>
     </header>
 
     <section class="gdpane inputpanel">
@@ -55,6 +56,7 @@
         </label>
         <button class="gdbutton" type="submit">convert</button>
       </form>
+      <section class="msvc" hidden></section>
       <p class="supportnote" hidden>underlined versions have a matching build for every selected mod.</p>
     </section>
 
