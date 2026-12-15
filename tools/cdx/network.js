@@ -76,7 +76,7 @@ async function fetchcdxpage(address,progress,control) {
                 if (!text) {separator = true; return;}
                 const match = text.match(/^(\d{14})\s+((?:https?|ftp):\/\/\S+)\s+(\S+)\s+(\d{3}|-)\s+(\d+|-)$/);
                 if (!match) {
-                    if (separator && !cursor && /(?:\+|%20)\d{14}(?:%21|!)/i.test(text)) {
+                    if (separator && !cursor && /^(?:[A-Za-z0-9_-]{16,}={0,2}|\S+(?:\+|%20)\d{14}(?:%21|!)(?:\d+)?)$/i.test(text)) {
                         cursor = new URLSearchParams("key=" + text).get("key");
                         return;
                     }
