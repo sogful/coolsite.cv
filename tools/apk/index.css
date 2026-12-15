@@ -161,3 +161,27 @@ td:first-child {
 }
 
 [hidden] {display: none !important}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.analyzing progress {width: 100%}
+
+.filepreview {
+    margin-top: 1em; overflow-wrap: anywhere;
+}
+
+.filepreview img, .filepreview video, .filepreview audio, .filepreview iframe {
+    display: block; max-width: 100%;
+    margin-top: .5em;
+}
+
+.filepreview img, .filepreview video {max-height: 65vh}
+
+.filepreview iframe {
+    width: 100%; height: 65vh;
+}
+
+.filepreview pre {
+    white-space: pre-wrap; font: inherit;
+    max-height: 55vh; overflow: auto;
+}

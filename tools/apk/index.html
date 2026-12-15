@@ -13,18 +13,19 @@
     <main class="tool">
         <h1 class="toolheading">apk toolbox</h1>
         <div class="intake row">
-            <label>APK <input class="apkinput" type="file" accept=".apk,application/vnd.android.package-archive"></label>
+            <label>apk <input class="apkinput" type="file" accept=".apk,application/vnd.android.package-archive"></label>
             <span class="filename hint"></span>
         </div>
 
         <p class="status hint" role="status"></p>
+        <div class="analyzing" hidden><progress></progress></div>
         <p class="error" role="alert" hidden></p>
 
         <section class="workspace" hidden>
             <nav class="tabs">
                 <button class="btn tab selected" type="button" data-tab="overview" aria-pressed="true">overview</button>
-                <button class="btn tab" type="button" data-tab="metadata" aria-pressed="false">metadata</button>
                 <button class="btn tab" type="button" data-tab="patch" aria-pressed="false">patch</button>
+                <button class="btn tab" type="button" data-tab="morphe" aria-pressed="false">Morphe</button>
                 <button class="btn tab" type="button" data-tab="contents" aria-pressed="false">contents</button>
                 <button class="btn tab" type="button" data-tab="dumps" aria-pressed="false">analysis</button>
             </nav>
@@ -34,9 +35,6 @@
                 <dl class="summary"></dl>
                 <h2>compatibility</h2>
                 <ul class="findings"></ul>
-            </section>
-
-            <section class="panel" data-panel="metadata" hidden>
                 <form class="metadataform" novalidate>
                     <fieldset>
                         <legend>package identity</legend>
@@ -47,12 +45,12 @@
                     </fieldset>
                     <fieldset>
                         <legend>Android platform</legend>
-                        <label>minimum SDK <input class="minsdk" type="number" min="18" max="10000"></label>
-                        <label>target SDK <input class="targetsdk" type="number" min="1" max="10000"></label>
-                        <label>compile SDK <input class="compilesdk" type="text" readonly></label>
+                        <label>minimum sdk <input class="minsdk" type="number" min="18" max="10000"></label>
+                        <label>target sdk <input class="targetsdk" type="number" min="1" max="10000"></label>
+                        <label>compile sdk <input class="compilesdk" type="text" readonly></label>
                     </fieldset>
                     <div class="actionrow">
-                        <button class="btn save-metadata" type="submit" disabled>build signed APK</button>
+                        <button class="btn save-metadata" type="submit" disabled>build signed apk</button>
                         <span class="fieldnote hint">a new signature prevents installing this over the original app.</span>
                     </div>
                 </form>
@@ -66,35 +64,44 @@
                 <form class="patchform">
                     <label class="checkrow"><input class="setnative" type="checkbox" checked> extract native libraries on install</label>
                     <label class="checkrow"><input class="fixexported" type="checkbox"> set missing exported flags</label>
-                    <label class="targetrow">target SDK <input class="patchtarget" type="number" min="1" max="10000" placeholder="unchanged"></label>
+                    <label class="targetrow">target sdk <input class="patchtarget" type="number" min="1" max="10000" placeholder="unchanged"></label>
                     <ul class="patchpreview"></ul>
                     <div class="actionrow">
-                        <button class="btn build-patch" type="submit" disabled>build signed APK</button>
+                        <button class="btn build-patch" type="submit" disabled>build signed apk</button>
                         <span class="fieldnote hint">a new signature prevents installing this over the original app.</span>
                     </div>
                 </form>
-                <details class="manifestdetails">
-                    <summary>Morphe catalog</summary>
+            </section>
+
+            <section class="panel" data-panel="morphe" hidden>
+                <div class="manifestdetails">
                     <form class="catalogform">
-                        <label>GitHub repository <input class="catalogurl" type="url" required placeholder="https://github.com/owner/repo"></label>
+                        <label>GitHub repository <input class="catalogurl" type="url" required value="https://github.com/MorpheApp/morphe-patches"></label>
                         <button class="btn" type="submit">check catalog</button>
                     </form>
-                    <p class="catalogstatus" role="status">checks package matches. use Morphe to apply bundle patches.</p>
+                    <p class="catalogstatus" role="status">load the official catalog or enter another GitHub repository.</p>
                     <ul class="catalogmatches"></ul>
-                </details>
+                    <a href="https://github.com/MorpheApp/morphe-manager/releases">open Morphe releases to apply patches</a>
+                </div>
             </section>
 
             <section class="panel" data-panel="contents" hidden>
                 <div class="contenttools">
+                    <button class="btn folderup" type="button">up</button>
+                    <span class="folderpath"></span>
+                    <button class="btn folderexport" type="button">export folder</button>
+                    <button class="btn filebuild" type="button" disabled>build signed apk</button>
                     <label>filter files <input class="contentfilter" type="search" autocomplete="off"></label>
                     <span class="contentcount"></span>
                 </div>
                 <div class="tablewrap">
                     <table>
-                        <thead><tr><th>path</th><th>type</th><th>size</th><th>notes</th></tr></thead>
+                        <thead><tr><th>path</th><th>type</th><th>size</th><th>actions</th></tr></thead>
                         <tbody class="filelist"></tbody>
                     </table>
                 </div>
+                <div class="filepreview" hidden></div>
+                <input class="filereplacement" type="file" hidden>
             </section>
 
             <section class="panel" data-panel="dumps" hidden>

@@ -35,6 +35,8 @@ function preflight(bytes) {
     if (!count || count !== diskCount || count > maximumEntries || directoryOffset + directorySize > end) {
         throw new Error("The APK directory is empty, oversized, or invalid.");
     }
+    const utf = new TextDecoder("utf-8", {fatal: true});
+    const latin = new TextDecoder("latin1", {fatal: true});
     const paths = new Set();
     const files = [];
     let expanded = 0;
@@ -56,7 +58,8 @@ function preflight(bytes) {
         if (flags & 1) throw new Error("Encrypted APK entries are not supported.");
         if (method !== 0 && method !== 8) throw new Error("The APK uses an unsupported ZIP compression method.");
         const nameBytes = bytes.subarray(offset + 46, offset + 46 + nameLength);
-        const name = new TextDecoder(flags & 0x800 ? "utf-8" : "latin1", {fatal: true}).decode(nameBytes);
+        const decoder = flags & 0x800 ? utf : latin;
+        const name = decoder.decode(nameBytes);
         const normalized = name;
         if (!normalized || normalized.includes("\\") || normalized.startsWith("/") || normalized.includes("\0")
             || normalized.split("/").includes("..") || /[\r\n]/.test(normalized)
@@ -76,7 +79,7 @@ function preflight(bytes) {
         const localFlags = view.getUint16(localOffset + 6, true);
         const localMethod = view.getUint16(localOffset + 8, true);
         const contentStart = localOffset + 30 + localName + localExtra;
-        const localPath = new TextDecoder(flags & 0x800 ? "utf-8" : "latin1", {fatal: true})
+        const localPath = decoder
             .decode(bytes.subarray(localOffset + 30, localOffset + 30 + localName));
         if (localFlags !== flags || localMethod !== method || localPath !== name) {
             throw new Error("An APK central-directory entry does not match its local header.");
@@ -158,7 +161,7 @@ export function inspectApkFile(file, progress = () => {}) {
             manifest: metadata,
             entries: indexed,
             dex: dex.map(({strings, ...item}) => ({...item, strings: (strings || []).slice(0, 20000)})),
-            native: native.map(({symbols, ...item}) => ({...item, symbols: symbols.slice(0, 20000)})),
+            native: native.map(({symbols, ...item}) => ({...item, symbols: (symbols || []).slice(0, 20000)})),
             debugFiles
         };
         return {file, bytes, entries, inventory: indexed, metadata, dex, native, debugFiles, report};

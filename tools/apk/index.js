@@ -1,4 +1,5 @@
-import {buildPatchedApk, inspectApkFile, resourceBundle} from "./src/apk.js";
+import {folderzip, previewfile} from "./src/files.js";
+import {buildPatchedApk, resourceBundle} from "./src/apk.js";
 
 const query = selector => document.querySelector(selector);
 const fileInput = query(".apkinput");
@@ -23,6 +24,27 @@ const downloadArea = query(".downloadarea");
 let session;
 let working = false;
 let downloadUrl;
+let folder = "";
+let previewurl = "";
+let replacement = "";
+let modified = false;
+
+function analyze(file) {
+    return new Promise((resolve,reject) => {
+        const worker = new Worker(new URL("./src/analysisworker.js", import.meta.url), {type:"module"});
+        worker.onmessage = ({data}) => {
+            if (data.message) return setStatus(data.message);
+            worker.terminate();
+            if (data.error) reject(new Error(data.error));
+            else resolve(data);
+        };
+        worker.onerror = event => {
+            worker.terminate();
+            reject(new Error(event.message || "analysis worker failed"));
+        };
+        worker.postMessage(file);
+    });
+}
 
 function bytes(value) {
     if (!Number.isFinite(value) || value < 0) return "unknown";
@@ -212,25 +234,82 @@ function renderPatchPreview() {
     buildPatch.disabled = working || !changes.length || !query(".patchtarget").validity.valid;
 }
 
+function filebutton(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.textContent = label;
+    button.addEventListener("click",action);
+    return button;
+}
+
+function closepreview() {
+    if (previewurl) URL.revokeObjectURL(previewurl);
+    previewurl = "";
+    const panel = query(".filepreview");
+    panel.replaceChildren();
+    panel.hidden = true;
+}
+
+function openfolder(path) {
+    closepreview();
+    folder = path;
+    contentfilter.value = "";
+    renderContents();
+}
+
+function showfile(path) {
+    closepreview();
+    const panel = query(".filepreview");
+    const title = document.createElement("h3");
+    title.textContent = path;
+    panel.append(title,filebutton("close",closepreview));
+    previewurl = previewfile(panel,path,session.entries[path]);
+    panel.hidden = false;
+    panel.scrollIntoView({block:"nearest"});
+}
+
+function exportfolder(path) {
+    const name = path.split("/").filter(Boolean).at(-1) || session.metadata.package;
+    download(folderzip(session.entries,path),safeFilename(name) + ".zip","download folder");
+}
+
 function renderContents(filter = "") {
     const normalized = filter.trim().toLowerCase();
-    const matches = session.inventory.filter(item => !normalized
-        || item.name.toLowerCase().includes(normalized)
-        || item.type.toLowerCase().includes(normalized)
-        || item.notes.toLowerCase().includes(normalized));
-    contentcount.textContent = matches.length > 500
-        ? "showing 500 of " + matches.length + " entries"
-        : matches.length + " entries";
-    filelist.replaceChildren();
-    for (const item of matches.slice(0, 500)) {
-        const row = document.createElement("tr");
-        for (const value of [item.name, item.type, bytes(item.size), item.notes]) {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.append(cell);
-        }
-        filelist.append(row);
+    const children = new Map();
+    for (const item of session.inventory) {
+        if (!item.name.startsWith(folder)) continue;
+        const relative = item.name.slice(folder.length);
+        if (!relative || !relative.toLowerCase().includes(normalized)) continue;
+        const slash = relative.indexOf("/");
+        const name = slash < 0 ? relative : relative.slice(0,slash);
+        if (!children.has(name)) children.set(name,slash < 0 ? item : null);
     }
+    query(".folderpath").textContent = "/" + folder;
+    query(".folderup").disabled = !folder;
+    contentcount.textContent = children.size + " entries";
+    filelist.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (const [name,item] of [...children].sort(([a,first],[b,second]) => Number(Boolean(first)) - Number(Boolean(second)) || a.localeCompare(b))) {
+        const row = document.createElement("tr");
+        const path = folder + name;
+        const pathcell = row.insertCell();
+        pathcell.append(filebutton(item ? name : name + "/",() => item ? showfile(path) : openfolder(path + "/")));
+        row.insertCell().textContent = item?.type || "folder";
+        row.insertCell().textContent = item ? bytes(session.entries[path].length) : "";
+        const actions = row.insertCell();
+        actions.append(filebutton("export",() => {
+            if (item) download(new Blob([session.entries[path]]),safeFilename(name),"download " + name);
+            else exportfolder(path + "/");
+        }));
+        if (item) actions.append(" ",filebutton("replace",() => {
+            if (working) return;
+            replacement = path;
+            query(".filereplacement").click();
+        }));
+        fragment.append(row);
+    }
+    filelist.append(fragment);
 }
 
 function dumpCard(title, lines) {
@@ -298,6 +377,7 @@ function setWorking(value) {
     reportButton.disabled = value || !session;
     resourcesButton.disabled = value || !session;
     fileInput.disabled = value;
+    query(".filebuild").disabled = value || !modified;
     if (!value) {
         updateMetadataButton();
         renderPatchPreview();
@@ -327,6 +407,10 @@ async function build(edits) {
 }
 
 document.querySelectorAll(".tab").forEach(button => button.addEventListener("click", () => {
+    if (button.dataset.tab === "dumps" && session) renderDumps();
+    if (button.dataset.tab === "morphe" && !query(".catalogmatches").children.length) {
+        query(".catalogform").requestSubmit();
+    }
     document.querySelectorAll(".tab").forEach(item => {
         const selected = item === button;
         item.classList.toggle("selected", selected);
@@ -344,6 +428,10 @@ fileInput.addEventListener("change", async () => {
     error.hidden = true;
     workspace.hidden = true;
     session = undefined;
+    closepreview();
+    modified = false;
+    folder = "";
+    contentfilter.value = "";
     query(".catalogurl").dispatchEvent(new Event("input"));
     if (!/\.apk$/i.test(file.name)) {
         showError("choose an APK file.");
@@ -355,7 +443,10 @@ fileInput.addEventListener("change", async () => {
     filename.textContent = bytes(file.size);
     setWorking(true);
     try {
-        session = await inspectApkFile(file, setStatus);
+        query(".analyzing").hidden = false;
+        setStatus("analyzing apk");
+        const result = await analyze(file);
+        session = result.session;
         workspace.hidden = false;
         query('.tab[data-tab="overview"]').click();
         renderOverview();
@@ -364,12 +455,12 @@ fileInput.addEventListener("change", async () => {
         query(".setnative").checked = Boolean(session.native.length);
         renderPatchPreview();
         renderContents();
-        renderDumps();
-        setStatus("analysis complete!");
+        setStatus("analysis complete! " + (result.elapsed / 1000).toFixed(2) + "s");
     } catch (reason) {
         showError(reason instanceof Error ? reason.message : String(reason));
         setStatus("could not analyze this APK");
     } finally {
+        query(".analyzing").hidden = true;
         setWorking(false);
     }
 });
@@ -396,6 +487,30 @@ query(".patchform").addEventListener("submit", event => {
     if (Object.keys(edits).length) build(edits);
 });
 
+query(".folderup").addEventListener("click",() => openfolder(folder.replace(/[^/]+\/$/,"")));
+query(".folderexport").addEventListener("click",() => exportfolder(folder));
+query(".filebuild").addEventListener("click",() => build({}));
+query(".filereplacement").addEventListener("change",async event => {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    const path = replacement;
+    const selected = session;
+    input.value = "";
+    if (!file || !selected || working) return;
+    try {
+        const data = new Uint8Array(await file.arrayBuffer());
+        if (session !== selected || working) return;
+        selected.entries[path] = data;
+        modified = true;
+        query(".filebuild").disabled = false;
+        clearDownload();
+        showfile(path);
+        setStatus("file replaced");
+    } catch (error) {
+        showError(error.message);
+    }
+});
+
 contentfilter.addEventListener("input", () => renderContents(contentfilter.value));
 
 reportButton.addEventListener("click", () => {
@@ -415,14 +530,14 @@ resourcesButton.addEventListener("click", () => {
     }
 });
 
-window.addEventListener("pagehide", clearDownload);
+window.addEventListener("pagehide", () => {clearDownload(); closepreview();});
 
 /*//////////////////////////////////////////////////////////////////////*/
 
 query(".catalogform").addEventListener("submit", async event => {
     event.preventDefault();
     const selected = session;
-    if (!selected) return;
+    if (!selected || query(".catalogurl").disabled) return;
     const status = query(".catalogstatus");
     const results = query(".catalogmatches");
     const button = event.currentTarget.querySelector(".btn");
@@ -433,7 +548,7 @@ query(".catalogform").addEventListener("submit", async event => {
     button.disabled = true;
     try {
         const url = new URL(input.value.trim());
-        const repo = url.pathname.match(/^\/([\w.-]+\/[\w.-]+)\/?$/);
+        const repo = url.pathname.match(/^\/([\w.-]+\/[\w.-]+)(?:\/releases(?:\/[^?#]*)?)?\/?$/);
         if (url.origin !== "https://github.com" || !repo) throw new Error("enter a GitHub repository URL.");
         const base = "https://api.github.com/repos/" + repo[1];
         const repository = await fetch(base, {signal: AbortSignal.timeout(12000)});
@@ -448,15 +563,16 @@ query(".catalogform").addEventListener("submit", async event => {
             status.textContent = "APK changed. check the catalog again.";
             return;
         }
-        const matches = patches.filter(patch => typeof patch?.name === "string"
-            && Array.isArray(patch.compatiblePackages)
+        const available = patches.filter(patch => typeof patch?.name === "string");
+        const matches = available.filter(patch => Array.isArray(patch.compatiblePackages)
             && patch.compatiblePackages.some(entry => entry?.packageName === selected.metadata.package));
+        const listed = matches.length ? matches : available.filter(patch => patch.default === true);
         status.textContent = matches.length
             ? matches.length + " package matches. check versions and signing in Morphe."
-            : "no package matches in " + patches.length + " catalog entries.";
-        for (const patch of matches) {
+            : "no package matches in " + available.length + " catalog entries. showing defaults.";
+        for (const patch of listed) {
             const item = document.createElement("li");
-            item.textContent = patch.name;
+            item.textContent = patch.name + (patch.default === true ? " (default)" : "");
             results.append(item);
         }
     } catch (error) {
@@ -469,5 +585,5 @@ query(".catalogform").addEventListener("submit", async event => {
 
 query(".catalogurl").addEventListener("input", () => {
     query(".catalogmatches").replaceChildren();
-    query(".catalogstatus").textContent = "checks package matches. use Morphe to apply bundle patches.";
+    query(".catalogstatus").textContent = "load the official catalog or enter another GitHub repository.";
 });

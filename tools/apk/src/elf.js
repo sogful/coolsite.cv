@@ -18,6 +18,7 @@ export function inspectElf(bytes) {
     const little = bytes[5] === 1;
     if (!bits || ![1, 2].includes(bytes[5])) throw new Error("The ELF class or byte order is unsupported.");
     if (bits === 64 && bytes.length < 64) throw new Error("The ELF header is incomplete.");
+    const decoder = new TextDecoder();
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const word = (offset, size) => size === 8 ? Number(view.getBigUint64(offset, little)) : view.getUint32(offset, little);
     const machine = view.getUint16(18, little);
@@ -50,7 +51,7 @@ export function inspectElf(bytes) {
         if (index >= names.length) return "";
         let end = index;
         while (end < names.length && names[end]) end++;
-        return new TextDecoder().decode(names.subarray(index, end));
+        return decoder.decode(names.subarray(index, end));
     };
     for (const section of sections) section.name = sectionName(section.nameIndex);
 
@@ -77,7 +78,7 @@ export function inspectElf(bytes) {
             const start = strings.fileOffset + nameOffset;
             const end = bytes.indexOf(0, start);
             if (!bounds(bytes, start, 1) || end < 0 || end >= strings.fileOffset + strings.size) continue;
-            const name = new TextDecoder().decode(bytes.subarray(start, end));
+            const name = decoder.decode(bytes.subarray(start, end));
             if (!name || name.startsWith("$")) continue;
             const info = bytes[offset + (bits === 32 ? 12 : 4)];
             const sectionIndex = view.getUint16(offset + (bits === 32 ? 14 : 6), little);
