@@ -1,3 +1,7 @@
+import {migratevendor} from "./thirdparty.js";
+import {migratelarge} from "./large.js";
+import {migrateservices} from "./services.js";
+import {migratecontrols} from "./controls.js";
 import {migratexd} from "./xd.js";
 import {migratetrash} from "./trash.js";
 import {migratethumb} from "./thumb.js";
@@ -13,7 +17,11 @@ function events(text) {
     .replace(/#include\s*[<"]Geode\/loader\/Dispatch\.hpp[>"]/g, "#include <Geode/loader/EventExport.hpp>");
 }
 
-export function migrate(path, text, xd = false) {
+export function migrate(path, text, xd = false, id) {
+  text = migratevendor(path, text, id);
+  text = migratelarge(path, text, id);
+  text = migrateservices(path, text, id);
+  text = migratecontrols(path, text, id);
   if (path === "src/utils/SubmissionNotes.hpp" || path === "src/layers/ThumbnailPopup.cpp") {
     text = text.replace(/\bStringBuffer(?=\s+\w+\s*[;({])/g, "StringBuffer<>");
   }

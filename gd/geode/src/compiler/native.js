@@ -1,3 +1,5 @@
+import {preparevendor} from "./thirdparty.js";
+import {groupunits, preparelarge} from "./large.js";
 import {xdsettings} from "./xd.js";
 import {preparethumb} from "./thumb.js";
 import {prepare} from "./nativedeps.js";
@@ -7,6 +9,28 @@ import {nativebuild} from "./toolchain.js";
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
+function units(script, sources, files) {
+  const target = script.match(/add_library\s*\(\s*\$\{PROJECT_NAME\}\s+SHARED\s+([^()]+)\)/i);
+  if (!target) return sources;
+  const paths = target[1].trim().split(/\s+/);
+  if (!paths.every(path => sources.includes(path))) return sources;
+  const included = new Set();
+  const pending = new Set(paths);
+  for (const path of pending) {
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
+    for (const match of decoder.decode(files.get(path)).matchAll(/^\s*#include\s*"([^"]+\.(?:cpp|cc|cxx))"/gm)) {
+      const source = folder + match[1];
+      if (sources.includes(source)) {
+        pending.add(source);
+        included.add(source);
+      }
+    }
+  }
+  return sources.filter(path => paths.includes(path) || !included.has(path));
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 export async function buildnative(project, signal, progress) {
   const files = new Map(project.files);
   const original = JSON.parse(decoder.decode(files.get("mod.json")));
@@ -14,6 +38,8 @@ export async function buildnative(project, signal, progress) {
   const xd = original.id === "zilko.xdbot" && original.version === "2.4.0" &&
     original.gd?.win === "2.2081" && files.has("src/main.cpp") && script.includes("src/main.cpp");
   if (xd) xdsettings(files, original);
+  const vendor = await preparevendor(files, signal, original.id);
+  const notices = await preparelarge(files, signal, original.id);
   const license = await preparethumb(files, signal);
   const sources = [];
   const inputs = new Map();
@@ -21,16 +47,26 @@ export async function buildnative(project, signal, progress) {
     if (xd && !path.includes("/")) continue;
     if (!/\.(?:cpp|cc|cxx|h|hpp|hh|hxx|ipp|inl|inc|def|tpp)$/i.test(path)) continue;
     if (/^(?:src\/.*|[^/]+)\.(?:cpp|cc|cxx)$/i.test(path)) sources.push(path);
-    const bytes = encoder.encode(migrate(path, decoder.decode(data), xd));
+    const bytes = encoder.encode(migrate(path, decoder.decode(data), xd, original.id));
     inputs.set(path, bytes);
     files.set(path, bytes);
   }
   if (!sources.length) throw new Error("no C++ source in the project root or src folder.");
   const api = await prepare(files, signal, progress);
   const {manifest, resources} = api;
+  if (vendor) {
+    for (const group of ["headers", "libraries", "resources"]) {
+      for (const [path, data] of vendor[group]) {
+        if (api[group].has(path)) throw new Error("duplicate project file " + path);
+        api[group].set(path, data);
+      }
+    }
+  }
+  for (const [path, data] of notices ?? []) resources.set(path, data);
   if (license) resources.set("licenses/argon.txt", license);
   inputs.set("build.hpp", encoder.encode(definitions(script, manifest.id)));
-  const {output, library} = await nativebuild(inputs, api, sources.sort(), signal, progress);
+  const selected = groupunits(inputs, units(script, sources, files).sort(), original.id, original.version);
+  const {output, library} = await nativebuild(inputs, api, selected, signal, progress);
   if (output[0] !== 77 || output[1] !== 90) throw new Error("the Windows linker returned an invalid DLL.");
   progress("packing mod");
   const zip = new JSZip();

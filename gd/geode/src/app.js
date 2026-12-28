@@ -100,6 +100,11 @@ async function search(row, active) {
   }
 }
 
+const forks = new Map([
+  ["zilko.xdbot@2.4.0", ["tigrou0999/xdbotfdp", "e237a58b7deeda75d05cde4606704af869e24d8a"]],
+  ["eclipse.ffmpeg-api@2.0.0", ["ccchanged/ffmpeg-api", "4e98b5b8e71c2a51e5e6ee3f8500ae29558e15d2"]]
+]);
+
 async function build(row, url, active) {
   if (!active()) return;
   const automatic = !row.chosen && !row.packageinfo.repo;
@@ -135,12 +140,11 @@ async function build(row, url, active) {
   } catch (error) {
     if (!active()) return;
     if (automatic && error.missingrepo) {
-      if (mod.id === "zilko.xdbot" && mod.version.replace(/^v/i, "") === "2.4.0") {
+      const fork = forks.get(mod.id + "@" + mod.version.replace(/^v/i, ""));
+      if (fork) {
         report(row, "the original repo is unavailable.. use this fork?");
-        choose(row, [{
-          name: "tigrou0999/xdbotfdp",
-          url: "https://github.com/tigrou0999/xdbotfdp/tree/e237a58b7deeda75d05cde4606704af869e24d8a"
-        }], active);
+        const [name, ref] = fork;
+        choose(row, [{name, url: "https://github.com/" + name + "/tree/" + ref}], active);
         return;
       }
       return search(row, active);

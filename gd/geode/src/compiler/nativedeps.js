@@ -14,8 +14,8 @@ function safe(path) {
     part && !part.startsWith(".") && !/[. ]$/.test(part) && !/^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(part));
 }
 
-async function loadapis(signal) {
-  const response = await fetch(apipath, {signal, credentials: "omit"});
+async function loadapis(signal, url = apipath) {
+  const response = await fetch(url, {signal, credentials: "omit"});
   if (!response.ok) throw new Error("could not load the native API headers.");
   const zip = await JSZip.loadAsync(await response.arrayBuffer(), {checkCRC32: true});
   const index = JSON.parse(await zip.file("apis.json").async("string"));
@@ -42,6 +42,13 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
   if (!ids.length && !cue && !jasmine) return {headers, libraries, local};
   if (ids.length > 64) throw new Error("this project has more than 64 dependencies.");
   const {zip, index} = await loadapis(signal);
+  if (ids.some(id => ["cvolton.level-id-api", "km7dev.server_api", "hiimjustin000.more_icons"].includes(id))) {
+    const services = await loadapis(signal, new URL("services.zip", apipath));
+    Object.assign(index, services.index);
+    for (const [path, entry] of Object.entries(services.zip.files)) {
+      if (!entry.dir && path !== "apis.json") zip.files[path] = entry;
+    }
+  }
   if (cue) {
     headers.set("cue/PlayerIcon.hpp", await zip.file("cue/PlayerIcon.hpp").async("uint8array"));
     headers.set("cue/LICENSE.txt", await zip.file("cue/LICENSE.txt").async("uint8array"));
@@ -129,6 +136,9 @@ async function sprites(output, prefix, name, bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint32(16);
   const height = view.getUint32(20);
+  if (width * height > maxpixels && width <= 8192 && height <= 8192 && view.getUint32(0) === 0x89504e47) {
+    return (await import("./large.js")).largesprite(output, prefix, name, bytes, width, height);
+  }
   if (view.getUint32(0) !== 0x89504e47 || !width || !height || width * height > maxpixels) {
     throw new Error("invalid or oversized sprite " + name + ".");
   }
