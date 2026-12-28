@@ -1,12 +1,17 @@
+html { overflow: clip; }
+
 .cbfpage {
-  min-height: 100vh; margin: 0;
+  height: 100vh; height: 100dvh;
+  margin: 0; overflow: clip;
   display: grid; justify-items: center;
+  grid-template-rows: 100%;
   font: 400 var(--gdreadsize)/1.35 aller, sans-serif;
 }
 
 .cbfcontent {
   display: flex; flex-direction: column;
-  box-sizing: border-box; min-height: 100vh; min-height: 100dvh;
+  box-sizing: border-box; min-height: 100%;
+  height: max-content; transform-origin: top center;
   width: min(38rem, calc(100% - 2rem));
   padding-block: clamp(1.75rem, 10vh, 5rem) max(.75rem, env(safe-area-inset-bottom));
 }
@@ -125,13 +130,60 @@
 
 .cbfstat:not([hidden]) {
   display: grid; align-content: start; justify-items: center;
+  container-type: inline-size;
   gap: .22rem; margin: 0;
 }
 
-.cbfstatnumber { font-size: clamp(1.65rem, 5.35vw, 2.2rem); }
-.cbfstatlabel { font-size: clamp(1.05rem, 2.8vw, 1.2rem); }
+.cbfstatnumber { font-size: min(16cqi, 2.2rem); }
+.cbfstatlabel { font-size: min(11.5cqi, 1.2rem); }
 
 @media (max-width: 36rem) {
   .cbfstats:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lookupchoices.hasphone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+@media (max-height: 48rem) {
+  .cbfcontent {
+    padding-top: clamp(.6rem, 5dvh, 2.4rem);
+  }
+  .cbfmark { font-size: min(8vw, 6dvh, 3rem); }
+  .cbfintro, .lookupresult {
+    font-size: clamp(.9rem, 2.5dvh, 1.16rem); line-height: 1.22;
+  }
+  .cbfintro { margin-top: 2dvh; }
+  .cbfbox { margin-bottom: 2dvh; }
+  .cbfstats { padding-top: 2dvh; }
+  .cbfstats:not([hidden]) { row-gap: 1.5dvh; }
+  .cbfstatnumber { font-size: min(16cqi, 4.2dvh, 2rem); }
+  .cbfstatlabel { font-size: min(11.5cqi, 2.65dvh, 1.1rem); }
+}
+
+@media (max-height: 32rem) and (min-aspect-ratio: 6/5) {
+  .cbfcontent {
+    display: grid; grid-template-columns: 2fr 3fr;
+    grid-template-rows: 1fr auto; align-items: center;
+    width: min(58rem, 95%); column-gap: 2vw;
+    padding-top: .5rem;
+  }
+  .cbfmark { font-size: min(3.6vw, 8dvh); }
+  .cbfbox { margin: 0; }
+  .cbfstats { grid-column: 1 / -1; }
+  .cbfstats:not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lookupchoices.hasphone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cbfstatnumber { font-size: min(16cqi, 6dvh); }
+  .cbfstatlabel { font-size: min(11.5cqi, 4dvh); }
+}
+
+@media (max-height: 35rem) {
+  .exposurepanel {
+    padding: .55rem; gap: .4rem;
+  }
+  .cbfpage .lookupchoice {
+    font-size: 1rem; min-height: 36px;
+  }
+  .passwordrow { --cbfcontrolheight: 40px; }
+  .passwordform { gap: .3rem; }
+  .lookupresult:empty { margin-top: -.3rem; }
 }

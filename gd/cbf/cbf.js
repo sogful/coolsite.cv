@@ -1,5 +1,14 @@
 (() => {
   
+  const page = document.querySelector(".cbfpage");
+  const content = document.querySelector(".cbfcontent");
+  const layout = new ResizeObserver(() => {
+    const ratio = page.clientHeight / content.offsetHeight;
+    content.style.scale = ratio < 1 ? String(ratio) : "";
+  });
+  layout.observe(page);
+  layout.observe(content);
+
   const form = document.querySelector(".passwordform");
   const field = document.querySelector(".passwordfield");
   const input = document.querySelector(".passwordinput");
@@ -89,7 +98,7 @@
       if (!response.ok) throw Error("Check unavailable.");
       const {count} = await response.json();
       if (!Number.isSafeInteger(count) || count < 0) throw Error("Invalid password count.");
-      if (count) showresult(`Oh no!\nThis ${labels[mode].toLowerCase()} appears in ${count.toLocaleString()} records.`, "unsafe");
+      if (count) showresult(`Oh no!\nThis ${labels[mode].toLowerCase()} appears in ${count.toLocaleString()} ${count === 1 ? "record" : "records"}.`, "unsafe");
       else showresult("Nothing found, you're probably safe!", "clear");
     } catch {
       showresult("The check is unavailable. Try again shortly.", "unsafe");
