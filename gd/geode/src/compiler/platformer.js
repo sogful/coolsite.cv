@@ -1,4 +1,8 @@
 export function platformer(path, text) {
+  if (/\/hooks\/PlayLayer\.(?:hpp|cpp)$/.test(path)) {
+    text = text.replace("bool i_useReplay, bool i_dontCreateObjects", "bool i_dontCreateObjects")
+      .replace("PlayLayer::init(i_level, i_useReplay, i_dontCreateObjects)", "PlayLayer::init(i_level, i_dontCreateObjects)");
+  }
   text = text.replace("#include <geode.custom-keybinds/include/Keybinds.hpp>", "");
   if (path === "src/util/filesystem.hpp") {
     return text.replace("geode::Mod::get()->getSaveDir().generic_string()",
