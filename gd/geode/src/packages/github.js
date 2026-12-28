@@ -164,6 +164,13 @@ export async function readrepo(url, signal, mod) {
     const version = mod.version.replace(/^v/i, "");
     refs.add("v" + version);
     refs.add(version);
+    if (name.toLowerCase() === "rainixgd/coinsprogressbar" && version === "1.0.3") {
+      refs.add("030bcc98a4d3491adb8432d7082c67ac69f6454a");
+    }
+    const slug = mod.id?.split(".").at(-1);
+    if (slug && /^[\w-]+$/.test(slug) && name.split("/")[1].toLowerCase() !== slug) {
+      refs.add(slug + "-v" + version);
+    }
   }
   if (!refs.size || mod) refs.add("HEAD");
   let found = false;
