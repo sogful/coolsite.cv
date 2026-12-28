@@ -47,6 +47,12 @@ export function migrate(path, text, xd = false, id) {
     text = text.replace(setting, "getSettingValue<asp::fs::Path>");
   }
   if (text.includes("Geode/modify/PauseLayer.hpp") || text.includes("PauseLayer::customSetup(")) {
+    if (id === "weebify.level_info_in_pause_menu") {
+      text = text.replace('auto menu = this->getChildByID("left-button-menu");',
+        'auto menu = this->getChildByIDRecursive("left-button-menu");\n' +
+        '        if (!menu) {\n            menu = CCMenu::create();\n            menu->setContentSize({44.f, 44.f});\n' +
+        '            menu->setPosition({28.f, 28.f});\n            addChild(menu);\n        }');
+    }
     if (id === "zhulis.blitzkrieg" && path.endsWith("/BlitzPauseLayer/index.cpp")) {
       text = text.replace("leftMenu->addChild(modBtn);", "if (!leftMenu) return;\n    leftMenu->addChild(modBtn);")
         .replace("replacePracticeBarWithProgression(levelId,", "if (practiceModeBar && practiceModeLabel && practiceModePercentage) replacePracticeBarWithProgression(levelId,");

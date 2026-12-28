@@ -14,8 +14,9 @@ const encoder = new TextEncoder();
 function units(script, sources, files) {
   const target = script.match(/add_library\s*\(\s*\$\{PROJECT_NAME\}\s+SHARED\s+([^()]+)\)/i);
   if (!target) return sources;
-  const paths = target[1].trim().split(/\s+/);
+  const paths = target[1].replace(/#[^\n]*/g, "").trim().split(/\s+/).map(path => path.replace(/^"([^"]+)"$/, "$1"));
   if (!paths.every(path => sources.includes(path))) return sources;
+  if (script.includes("project(FreeGames ") && paths.includes("src/World/ownWorldSelectLayer.cpp")) return paths;
   const included = new Set();
   const pending = new Set(paths);
   for (const path of pending) {
@@ -37,10 +38,13 @@ export async function buildnative(project, signal, progress) {
   const files = new Map(project.files);
   const original = JSON.parse(decoder.decode(files.get("mod.json")));
   const script = decoder.decode(files.get("CMakeLists.txt"));
+  if (original.id === "prevter.openhack" && original.gd?.win === "2.204" && script.includes("/Win32/glew32.lib")) {
+    throw new Error("this OpenHack release needs a manual port from 32-bit GD 2.204..");
+  }
   const xd = original.id === "zilko.xdbot" && original.version === "2.4.0" &&
     original.gd?.win === "2.2081" && files.has("src/main.cpp") && script.includes("src/main.cpp");
   if (xd) xdsettings(files, original);
-  const vendor = await preparevendor(files, signal, original.id) ?? await preparerotation(files, signal, original.id);
+  const vendor = await preparerotation(files, signal, original.id) ?? await preparevendor(files, signal, original.id);
   const notices = await preparelarge(files, signal, original.id);
   await preparegauntlets(files, signal, original.id);
   const license = await preparethumb(files, signal);
