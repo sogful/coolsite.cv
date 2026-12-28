@@ -42,8 +42,11 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
   if (!ids.length && !cue && !jasmine) return {headers, libraries, local};
   if (ids.length > 64) throw new Error("this project has more than 64 dependencies.");
   const {zip, index} = await loadapis(signal);
-  if (ids.some(id => ["cvolton.level-id-api", "km7dev.server_api", "hiimjustin000.more_icons"].includes(id))) {
-    const services = await loadapis(signal, new URL("services.zip", apipath));
+  const packages = new Set();
+  if (ids.some(id => ["cvolton.level-id-api", "km7dev.server_api", "hiimjustin000.more_icons"].includes(id))) packages.add("services");
+  if (ids.includes("sabe.persistenceapi")) packages.add("persistence");
+  for (const name of packages) {
+    const services = await loadapis(signal, new URL(name + ".zip", apipath));
     Object.assign(index, services.index);
     for (const [path, entry] of Object.entries(services.zip.files)) {
       if (!entry.dir && path !== "apis.json") zip.files[path] = entry;
@@ -72,7 +75,7 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
       deps[id] = options;
     }
     progress("checking " + id);
-    const api = index[id];
+    const api = index[id] ?? (id === "alk.better-touch-prio" ? {local: true, version: "1.0.21"} : null);
     if (api?.local) local.push(id);
     const build = api ?? (await releases(id, signal)).find(windows);
     if (!build) {
@@ -208,6 +211,11 @@ export async function prepare(files, signal, progress = () => {}) {
   }
   manifest.gd = {win: "2.2091"};
   manifest.geode = "6.1.0";
+  if (manifest.id === "sabe.platformersaves" && manifest.dependencies?.["geode.custom-keybinds"]) {
+    delete manifest.dependencies["geode.custom-keybinds"];
+    manifest.settings ??= {};
+    manifest.settings["save-game"] = {name: "Save game", type: "keybind", category: "universal", default: ["K"]};
+  }
   const script = decoder.decode(files.get("CMakeLists.txt"));
   const cue = script.includes("dankmeme01/cue");
   const jasmine = script.includes("hiimjasmine00/jasmine-tools");

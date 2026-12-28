@@ -2,6 +2,7 @@ const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 const grouped = {
+  "dasshu.better-gauntlets": "v2.0.9",
   "spaghettdev.gd-roulette": "v4.0.5",
   "sabe.persistenceapi": "v1.2.0",
   "zhulis.blitzkrieg": "v2.3.5",

@@ -1,3 +1,5 @@
+import {preparerotation} from "./rotation.js";
+import {preparegauntlets} from "./gauntlets.js";
 import {preparevendor} from "./thirdparty.js";
 import {groupunits, preparelarge} from "./large.js";
 import {xdsettings} from "./xd.js";
@@ -38,8 +40,9 @@ export async function buildnative(project, signal, progress) {
   const xd = original.id === "zilko.xdbot" && original.version === "2.4.0" &&
     original.gd?.win === "2.2081" && files.has("src/main.cpp") && script.includes("src/main.cpp");
   if (xd) xdsettings(files, original);
-  const vendor = await preparevendor(files, signal, original.id);
+  const vendor = await preparevendor(files, signal, original.id) ?? await preparerotation(files, signal, original.id);
   const notices = await preparelarge(files, signal, original.id);
+  await preparegauntlets(files, signal, original.id);
   const license = await preparethumb(files, signal);
   const sources = [];
   const inputs = new Map();

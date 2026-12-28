@@ -1,3 +1,6 @@
+import {migrateemojis} from "./emojis.js";
+import {migraterotation} from "./rotation.js";
+import {migrategauntlets} from "./gauntlets.js";
 import {migratevendor} from "./thirdparty.js";
 import {migratelarge} from "./large.js";
 import {migrateservices} from "./services.js";
@@ -18,6 +21,9 @@ function events(text) {
 }
 
 export function migrate(path, text, xd = false, id) {
+  text = migrateemojis(path, text, id);
+  text = migraterotation(path, text, id);
+  text = migrategauntlets(path, text, id);
   text = migratevendor(path, text, id);
   text = migratelarge(path, text, id);
   text = migrateservices(path, text, id);
@@ -40,8 +46,12 @@ export function migrate(path, text, xd = false, id) {
     }
     text = text.replace(setting, "getSettingValue<asp::fs::Path>");
   }
-  if (text.includes("Geode/modify/PauseLayer.hpp")) {
-    text = text.replace(/\bgetChildByID\(\s*("(?:bottom|left|right|center)-button-menu")\s*\)/g, "getChildByIDRecursive($1)");
+  if (text.includes("Geode/modify/PauseLayer.hpp") || text.includes("PauseLayer::customSetup(")) {
+    if (id === "zhulis.blitzkrieg" && path.endsWith("/BlitzPauseLayer/index.cpp")) {
+      text = text.replace("leftMenu->addChild(modBtn);", "if (!leftMenu) return;\n    leftMenu->addChild(modBtn);")
+        .replace("replacePracticeBarWithProgression(levelId,", "if (practiceModeBar && practiceModeLabel && practiceModePercentage) replacePracticeBarWithProgression(levelId,");
+    }
+    text = text.replace(/\bgetChildByID\(\s*("(?:bottom-button-menu|left-button-menu|right-button-menu|center-button-menu|practice-progress-bar|practice-mode-label|practice-progress-label)")\s*\)/g, "getChildByIDRecursive($1)");
   }
   if (text.includes("PlayLayer::init")) {
     text = text.replace(/(bool\s+init\s*\(\s*GJGameLevel\s*\*\s*\w+\s*,\s*bool\s+\w+)\s*,\s*bool\s+\w+\s*\)/g, "$1)");
