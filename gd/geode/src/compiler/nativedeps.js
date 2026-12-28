@@ -243,7 +243,9 @@ export async function prepare(files, signal, progress = () => {}) {
     const label = "211d9d7ef81ed4c31e867794ec8642b6bb7ba9163c77a5558ca132e40337ff10";
     const source = "38b8c16ca654c9a0aed6d1e32819c6fa8479a88fd264797826312f4af1ddec51";
     headers.set("AdvancedLabel.hpp", await pinned(base + "include/AdvancedLabel.hpp", label, "AdvancedLabel", signal));
-    headers.set("AdvancedLabel.cpp", await pinned(base + "src/AdvancedLabel.cpp", source, "AdvancedLabel", signal));
+    const code = await pinned(base + "src/AdvancedLabel.cpp", source, "AdvancedLabel", signal);
+    const updated = decoder.decode(code).replaceAll("geode::utils::StringBuffer ", "geode::utils::StringBuffer<> ");
+    headers.set("AdvancedLabel.cpp", new TextEncoder().encode(updated));
   }
   if (cue) {
     resources.set("licenses/cue.txt", headers.get("cue/LICENSE.txt"));

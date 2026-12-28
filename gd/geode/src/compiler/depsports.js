@@ -31,6 +31,18 @@ export function portdependencies(path, text, id) {
       'if (!Loader::get()->isModLoaded("geode.node-ids") || !getChildByIDRecursive("left-button-menu")) {');
   }
   if (id === "logon.betterstats") {
+    if (path === "src/hooks/LevelSelectLayer.cpp" && text.includes("m_fields->levels.at(1)")) {
+      return text.replace(/struct Fields \{\s*std::array<GJGameLevel\*, 3> levels[^}]+\};\s*int page = 1;\s*\};/, "")
+        .replace(/virtual void updatePageWithObject\([^)]*\) \{[^{}]*\}/, "")
+        .replace("GJGameLevel* currentLevel = m_fields->levels.at(1);",
+          `if (!m_scrollLayer || !m_scrollLayer->m_dynamicObjects) return;
+        auto levels = m_scrollLayer->m_dynamicObjects;
+        auto page = m_scrollLayer->m_page;
+        if (page < 0 || page >= levels->count()) return;
+        auto currentLevel = typeinfo_cast<GJGameLevel*>(levels->objectAtIndex(page));`);
+    }
+    if (path === "src/hooks/LevelInfoLayer.cpp") return text.replace("favBtn->setPosition(", "if (favBtn) favBtn->setPosition(");
+    if (path === "src/hooks/EditLevelLayer.cpp") return text.replace("settingsBtn->setPositionY(", "if (settingsBtn) settingsBtn->setPositionY(");
     if (/\/(?:StatsPopup|DeathsDistributionChart|DeathsDistributionAlert)\.cpp$/.test(path)) text = "#pragma once\n" + text;
     return text.replace('return Mod::get()->getSaveDir() / "levels"', 'return std::filesystem::path((*Mod::get()).getSaveDir().native()) / "levels"')
       .replace("file::createDirectory(Mod::get()->getSaveDir()", "file::createDirectory((*Mod::get()).getSaveDir()")
@@ -56,6 +68,7 @@ export function portdependencies(path, text, id) {
   }
   if (id === "prevter.comment_emojis") {
     text = text.replace(/(?<!:)\bLabel(?=::|\*)/g, "::Label")
+      .replaceAll("constexpr operator ::Label::CustomNodeMap::value_type()", "operator ::Label::CustomNodeMap::value_type()")
       .replace("void ScrollLayer::scrollWheel(", "bool ScrollLayer::scrollWheel(")
       .replace("void scrollWheel(", "bool scrollWheel(")
       .replace(/CCScrollLayerExt::scrollLayer\(pointX\);\s*}/, "CCScrollLayerExt::scrollLayer(pointX);\n        return true;\n    }\n    return false;")
