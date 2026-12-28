@@ -84,6 +84,10 @@ async function raw(base, entry, signal) {
 
 async function findmod(snapshot, id, preferred, signal) {
   const manifests = snapshot.entries.filter(entry => /(^|\/)mod\.json$/.test(entry.path) && entry.size <= 1048576);
+  if (!manifests.length && (!id || id === "omgrod.geodify")) {
+    const template = snapshot.entries.find(entry => entry.path === "geodeify.json" && entry.size <= 1048576);
+    if (template) manifests.push(template);
+  }
   const priority = entry => {
     if (preferred && entry.path.startsWith(preferred + "/")) return 0;
     if (entry.path === "mod.json") return 1;
@@ -97,8 +101,10 @@ async function findmod(snapshot, id, preferred, signal) {
     const bytes = await raw(snapshot.base, entry, signal);
     try {
       const mod = JSON.parse(decoder.decode(bytes));
+      if (entry.path === "geodeify.json" && mod?.id !== "omgrod.geodify") continue;
       if (mod?.id && (!id || mod.id === id)) {
-        return {root: entry.path.slice(0, -"mod.json".length), bytes, mod};
+        const root = entry.path.slice(0, entry.path.lastIndexOf("/") + 1);
+        return {root, bytes, mod, template: entry.path === "geodeify.json"};
       }
     } catch {
       continue;
@@ -117,6 +123,7 @@ async function download(snapshot, match, signal, progress) {
   const entries = snapshot.entries.filter(entry => {
     if (!entry.path.startsWith(match.root) || nested.some(root => entry.path.startsWith(root))) return false;
     const path = entry.path.slice(match.root.length);
+    if (match.template && /^(?:previews\/|tools\/|geodeify\.json$|logo\.pdn$)/.test(path)) return false;
     return path !== "mod.json" && !/(^|\/)(?:\.[^/]+|build|node_modules|out)(?:\/|$)/i.test(path) &&
       !/\.(?:exe|dll|dylib|so|geode|obj|pdb|lib|o|a|zip|7z)$/i.test(path);
   });
