@@ -44,6 +44,7 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
   const {zip, index} = await loadapis(signal);
   const packages = new Set();
   if (ids.some(id => ["cvolton.level-id-api", "km7dev.server_api", "hiimjustin000.more_icons"].includes(id))) packages.add("services");
+  if (ids.includes("raydeeux.pages_api")) packages.add("pages");
   if (ids.includes("sabe.persistenceapi")) packages.add("persistence");
   for (const name of packages) {
     const services = await loadapis(signal, new URL(name + ".zip", apipath));
@@ -232,6 +233,18 @@ export async function prepare(files, signal, progress = () => {}) {
   const {headers, libraries, local} = await dependencies(manifest, signal, progress, cue, jasmine);
   progress("packing resources");
   const resources = await collect(files, manifest, signal);
+  if (/\bnlohmann\/json\b/.test(script)) {
+    const {include} = await import("./thirdparty.js");
+    await include("nlohmann", headers, resources, signal);
+  }
+  if (script.includes("prevter/AdvancedLabel#0c702d6")) {
+    const {pinned} = await import("./thirdparty.js");
+    const base = "https://raw.githubusercontent.com/prevter/AdvancedLabel/0c702d62d1da361638f5d1042c8289749b214c3c/";
+    const label = "211d9d7ef81ed4c31e867794ec8642b6bb7ba9163c77a5558ca132e40337ff10";
+    const source = "38b8c16ca654c9a0aed6d1e32819c6fa8479a88fd264797826312f4af1ddec51";
+    headers.set("AdvancedLabel.hpp", await pinned(base + "include/AdvancedLabel.hpp", label, "AdvancedLabel", signal));
+    headers.set("AdvancedLabel.cpp", await pinned(base + "src/AdvancedLabel.cpp", source, "AdvancedLabel", signal));
+  }
   if (cue) {
     resources.set("licenses/cue.txt", headers.get("cue/LICENSE.txt"));
     headers.delete("cue/LICENSE.txt");

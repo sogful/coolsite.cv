@@ -1,3 +1,6 @@
+import {migrategameplay} from "./gameplay.js";
+import {migratereplay} from "./replay.js";
+import {portdependencies} from "./depsports.js";
 import {migrateemojis} from "./emojis.js";
 import {migraterotation} from "./rotation.js";
 import {migrategauntlets} from "./gauntlets.js";
@@ -21,7 +24,10 @@ function events(text) {
 }
 
 export function migrate(path, text, xd = false, id) {
+  text = migrategameplay(path, text, id);
+  text = portdependencies(path, text, id);
   text = migrateemojis(path, text, id);
+  text = migratereplay(path, text, id);
   text = migraterotation(path, text, id);
   text = migrategauntlets(path, text, id);
   text = migratevendor(path, text, id);
@@ -75,7 +81,7 @@ export function migrate(path, text, xd = false, id) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export function definitions(script, id) {
+export function definitions(script, id, files) {
   const lines = ['#define GEODE_MOD_ID "' + id + '"', '#include "/sprite.hpp"'];
   const project = script.match(/^\s*project\s*\(\s*([a-z_][a-z0-9_-]{0,100})(?=[\s)])/im);
   if (project) {
@@ -85,6 +91,20 @@ export function definitions(script, id) {
   for (const group of script.matchAll(/^\s*target_compile_definitions\s*\(([^)]*)\)/gim)) {
     for (const token of group[1].split(/\s+/)) {
       if (/^[a-zA-Z][a-zA-Z0-9_]{0,100}_(EXPORTING|EXPORTS)$/.test(token)) lines.push("#define " + token + " 1");
+    }
+  }
+  for (const group of script.matchAll(/^\s*target_precompile_headers\s*\(\s*(\$\{PROJECT_NAME\}|[\w-]+)\s+([^()]*)\)/gim)) {
+    if (group[1] !== "${PROJECT_NAME}" && group[1] !== project?.[1]) continue;
+    let active = false;
+    for (const token of group[2].replace(/#[^\n]*/g, "").trim().split(/\s+/)) {
+      if (["PUBLIC", "PRIVATE", "INTERFACE"].includes(token)) {
+        active = token !== "INTERFACE";
+        continue;
+      }
+      const header = token.replace(/^"([^"]+)"$/, "$1");
+      if (active && /^(?:[\w-]+\/)*[\w.-]+\.(?:h|hh|hpp|hxx)$/i.test(header) && files?.has(header)) {
+        lines.push('#include "' + header + '"');
+      }
     }
   }
   return lines.join("\n") + "\n";

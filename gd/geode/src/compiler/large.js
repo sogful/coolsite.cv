@@ -2,6 +2,10 @@ const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
 const grouped = {
+  "khronophobia.inputs_viewer": "v1.4.1",
+  "freakyrobot.deathmarkers": "v1.5.5",
+  "logon.betterstats": "v2.0.0",
+  "zilko.platformer_ghosts": "v1.2.7",
   "dasshu.better-gauntlets": "v2.0.9",
   "spaghettdev.gd-roulette": "v4.0.5",
   "sabe.persistenceapi": "v1.2.0",

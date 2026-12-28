@@ -1,7 +1,7 @@
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-async function pinned(url, expected, name, signal) {
+export async function pinned(url, expected, name, signal) {
   const response = await fetch(url, {signal, credentials: "omit"});
   if (!response.ok) throw new Error("couldn't download " + name + "..");
   const data = new Uint8Array(await response.arrayBuffer());
@@ -11,7 +11,7 @@ async function pinned(url, expected, name, signal) {
   return data;
 }
 
-async function include(name, headers, resources, signal) {
+export async function include(name, headers, resources, signal) {
   const url = new URL("../../runtime/deps/" + name + ".zip", import.meta.url);
   const response = await fetch(url, {signal});
   if (!response.ok) throw new Error("couldn't load " + name + "..");
@@ -114,6 +114,12 @@ export async function preparevendor(files, signal, id) {
   const headers = new Map();
   const resources = new Map();
   const libraries = new Map();
+  if (id === "bitz.random_portals" && JSON.parse(decoder.decode(files.get("mod.json"))).version === "v1.0.2") {
+    const path = "resources/RandomPortals.zip";
+    const base = "https://raw.githubusercontent.com/iArtie/RandomPortals/e949b598b926cca7a59609c29084080f2d83e8ec/";
+    const hash = "0e2a9ea4484d5480f3d106a1fd186f081097e13628d2c199fd735ef0908f1ce7";
+    files.set(path, await pinned(base + path, hash, "Random Portals textures", signal));
+  }
   if (script.includes("hanickadot/compile-time-regular-expressions#eb9577a")) {
     await include("ctre", headers, resources, signal);
   }

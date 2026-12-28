@@ -71,7 +71,7 @@ export async function buildnative(project, signal, progress) {
   }
   for (const [path, data] of notices ?? []) resources.set(path, data);
   if (license) resources.set("licenses/argon.txt", license);
-  inputs.set("build.hpp", encoder.encode(definitions(script, manifest.id)));
+  inputs.set("build.hpp", encoder.encode(definitions(script, manifest.id, inputs)));
   const selected = groupunits(inputs, units(script, sources, files).sort(), original.id, original.version);
   const {output, library} = await nativebuild(inputs, api, selected, signal, progress);
   if (output[0] !== 77 || output[1] !== 90) throw new Error("the Windows linker returned an invalid DLL.");
