@@ -110,6 +110,11 @@ async function build(row, url, active) {
   const automatic = !row.chosen && !row.packageinfo.repo;
   row.chosen = url;
   const {mod} = row.packageinfo;
+  if (mod.id === "flafy.autonong" && mod.version.replace(/^v/i, "") === "0.3.2" && automatic) {
+    report(row, "Auto Nong's song indexes are now in Jukebox..");
+    button(row, "view Jukebox", () => window.open("https://geode-sdk.org/mods/fleym.nongd", "_blank", "noopener,noreferrer"));
+    return;
+  }
   const signal = controller.signal;
   const progress = (message, current, total, unit) => {
     if (active()) update(row, message, current, total, unit);
