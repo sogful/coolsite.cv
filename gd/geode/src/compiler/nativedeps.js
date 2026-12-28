@@ -66,16 +66,21 @@ async function dependencies(manifest, signal, progress, cue, jasmine) {
       delete deps[id];
       continue;
     }
+    if (rule?.importance !== undefined) {
+      const {importance, ...options} = rule;
+      options.required ??= !["suggested", "recommended"].includes(importance);
+      deps[id] = options;
+    }
     progress("checking " + id);
     const api = index[id];
     if (api?.local) local.push(id);
     const build = api ?? (await releases(id, signal)).find(windows);
     if (!build) {
-      if (rule?.required === false || ["suggested", "recommended"].includes(rule?.importance)) continue;
+      if (deps[id]?.required === false) continue;
       throw new Error("no compatible Windows dependency for " + id + ".");
     }
     const constraint = ">=v" + build.version.replace(/^v/i, "");
-    deps[id] = typeof rule === "string" ? constraint : {...rule, version: constraint};
+    deps[id] = typeof rule === "string" ? constraint : {...deps[id], version: constraint};
     if (!api) continue;
     for (const [path, entry] of Object.entries(zip.files)) {
       if (!path.startsWith(id + "/") || entry.dir || !safe(path)) continue;
