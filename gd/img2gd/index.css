@@ -295,6 +295,8 @@ body.imgpage {
 /*//////////////////////////////////////////////////////////////////////*/
 
 @media (max-width: 840px) {
+  .statusline { text-align: right; }
+
   .controlpanel {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;

@@ -158,11 +158,11 @@ const previewview = (() => {
     divider.classList.remove("dragging");
   }
 
-  swipe.addEventListener("pointerdown", event => {
+  divider.addEventListener("pointerdown", event => {
     if (event.button !== 0 || swipepointer !== undefined) return;
     event.preventDefault();
     swipe.focus({preventScroll: true});
-    swipe.setPointerCapture(event.pointerId);
+    divider.setPointerCapture(event.pointerId);
     swipepointer = event.pointerId;
     divider.classList.add("dragging");
     moveswipe(event);
