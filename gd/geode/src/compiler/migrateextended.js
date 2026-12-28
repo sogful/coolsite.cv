@@ -99,10 +99,12 @@ function paths(text) {
     "geode::utils::string::wideToUtf8($1.wstring())");
   if (!text.includes("std::filesystem::path") || text.includes("asp::fs::")) return text;
   if (text.includes("file::pick(")) {
+    text = text.replace(/Result<std::optional<std::filesystem::path>>\s+(\w+)\)(\s*\{\s*auto \w+ = )std::move\(\1\).unwrapOrDefault\(\);/g,
+      "file::PickResult $1)$2std::move($1).unwrapOrDefault().transform([](auto const& selected) { return std::filesystem::path(selected.native()); });");
     const picked = /Result<std::optional<std::filesystem::path>>\s+(\w+)\)([\s\S]*?)auto (\w+) = \1\.unwrap\(\);\s*if \(!\3\) return;/g;
     text = text.replace(picked, "file::PickResult $1)$2auto $3 = $1.unwrap().transform([](auto const& selected) { return std::filesystem::path(selected.native()); });\n            if (!$3) return;");
   }
-  return text.replace(/\b(?:geode::)?Mod::get\(\)->get(?:Config|Resources|Save)Dir\(\)(?!\s*,\s*std::vector<file::|\.)/g, "std::filesystem::path($&.native())")
+  return text.replace(/\b(?:geode::)?Mod::get\(\)->get(?:Config|Resources|Save|Temp)Dir\(\)(?!\s*,\s*std::vector<file::|\.)/g, "std::filesystem::path($&.native())")
     .replace(/\bfile::(createDirectory|openFolder)\((\w+)\)/g, "file::$1(geode::utils::string::wideToUtf8($2.wstring()))");
 }
 

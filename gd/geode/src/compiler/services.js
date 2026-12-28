@@ -3,7 +3,7 @@ function exportsource(text) {
   text = text.replace("Geode/loader/Dispatch.hpp", "Geode/loader/EventExport.hpp")
     .replace("inline ::std::map<int, ::std::pair<::std::string, int>> getRegisteredServers",
       "using servers = ::std::map<int, ::std::pair<::std::string, int>>;\ninline servers getRegisteredServers");
-  return text.replace(/^inline ([^,\n]+?) (\w+)(\(.*?\)) GEODE_EVENT_EXPORT_NORES\(&\2, (.*)\);/gm,
+  return text.replace(/^[ \t]*inline ([^,\n]+?) (\w+)(\(.*?\)) GEODE_EVENT_EXPORT_NORES\(&\2, (.*)\);/gm,
     "GEODE_EVENT_EXPORT($1, $2, $3, $4);");
 }
 
