@@ -211,6 +211,16 @@ export async function prepare(files, signal, progress = () => {}) {
   }
   manifest.gd = {win: "2.2091"};
   manifest.geode = "6.1.0";
+  if (manifest.incompatibilities) {
+    const conflicts = rules(manifest.incompatibilities);
+    for (const [id, rule] of Object.entries(conflicts)) {
+      if (rule?.importance === undefined) continue;
+      const {importance, ...options} = rule;
+      options.breaking ??= importance !== "conflicting";
+      conflicts[id] = options;
+    }
+    manifest.incompatibilities = conflicts;
+  }
   if (manifest.id === "sabe.platformersaves" && manifest.dependencies?.["geode.custom-keybinds"]) {
     delete manifest.dependencies["geode.custom-keybinds"];
     manifest.settings ??= {};

@@ -94,6 +94,14 @@ export function migratecontrols(path, text, id) {
         if (!MenuLayer::init()) return false;
         if (auto item = typeinfo_cast<CCMenuItem*>(getChildByIDRecursive("more-games-button"))) {
             item->setTarget(this, menu_selector(FreeGamesMenu::openGames));
+        } else if (auto menu = getChildByIDRecursive("right-side-menu")) {
+            auto sprite = CCSprite::createWithSpriteFrameName("GJ_moreGamesBtn_001.png");
+            if (!sprite) return true;
+            sprite->setScale(0.75f);
+            auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(FreeGamesMenu::openGames));
+            button->setID("more-games-button");
+            menu->addChild(button);
+            menu->updateLayout();
         }
         return true;
     }
