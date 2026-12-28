@@ -4,6 +4,7 @@
 
     <title>audio archive</title>
     <link rel="icon" type="image/png" href="assets/images/favicons/audio.png">
+    <link rel="preload" as="font" type="font/woff2" href="assets/fonts/oxygene.woff2" crossorigin>
 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,9 +33,8 @@
         padding: 30px 12px; box-sizing: border-box;
     }
     .logo {
-        display: block; width: 100%;
-        max-width: 550px;
-        margin: 0 auto 12px;
+        margin: 0 auto 18px; text-align: center;
+        font-size: min(10.5vw, 63px); white-space: nowrap;
     }
 
     img {
@@ -130,7 +130,7 @@
 <div class="bg"></div>
 <div class="scrollable"><div class="page">
 
-    <img class="logo" src="assets/images/audioarchive-logo.webp" alt="SFX + audio portal">
+    <h1 class="logo"><oxygene>audio archive</oxygene></h1>
 
     <div class="list">
 
