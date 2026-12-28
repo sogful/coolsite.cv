@@ -5,7 +5,7 @@ const variantmore = document.querySelector(".variantmore");
 const variants = [];
 const contenders = new Map();
 let scoringview;
-let variantbuilding = false;
+let variantbuilding = null;
 let variantindex = 0;
 let variantseed = 0;
 let contourbatch = 0;
@@ -17,7 +17,7 @@ function clearvariants() {
   contenders.clear();
   scoringview = null;
   variantindex = variantseed = contourbatch = 0;
-  variantbuilding = false;
+  variantbuilding = null;
   variantcontrols.hidden = true;
 }
 
@@ -109,8 +109,11 @@ function showvariants() {
     index ? item.label || String(index) : "original", String(index))));
   variantselect.value = String(variantindex);
   variantchoice.hidden = variants.length < 2;
-  variantselect.disabled = variantbuilding;
-  variantmore.disabled = variantbuilding || variants.length >= 16;
+  variantselect.disabled = !!variantbuilding;
+  variantmore.disabled = variantbuilding ? variantbuilding.stopped || variantbuilding.saving : variants.length >= 16;
+  const label = variantmore.querySelector(".gdgold");
+  const text = variantbuilding ? "stop" : "generate variations";
+  if (label.dataset.text !== text) setgoldtext(label, text);
   updateoptions();
 }
 
@@ -179,8 +182,83 @@ variantchoice.addEventListener("wheel", event => {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
+function completevariant(name) {
+  keepcontender(name);
+  const item = contenders.get(name);
+  if (item) item.complete = true;
+}
+
+function addcontenders(selected, targetcount, stopped = false) {
+  for (const item of rankedcontenders()) {
+    if (variants.length >= targetcount) break;
+    if (stopped && !item.complete) continue;
+    usevariant(item);
+    storevariant();
+  }
+  usevariant(selected);
+}
+
+async function generatevariants(revision, selected, targetcount, limit) {
+  contenders.clear();
+  const budget = Math.max(0,limit - visibilitycost);
+  const layers = [];
+  if (!sourceisopaque() || detailfit()) {
+    const palettes = contourbatch ? [38, 54, 72] : [32, 48, 60];
+    for (const separation of palettes) {
+      let count = 0;
+      await fitlayeredcontours(budget, revision, objects => {
+        layers.push(objects);
+        return ++count < 3;
+      }, separation, 1 + contourbatch * 0.09);
+      if (revision !== fitrevision) return;
+      if (!layers.length && separation === 32) break;
+    }
+    contourbatch++;
+    for (const [index,objects] of layers.entries()) {
+      const detailed = await finishlayers(objects, budget, revision);
+      if (revision !== fitrevision) return;
+      if (!detailed?.length) continue;
+      plan = detailed;
+      underlaycount = 0;
+      if (!await finishcrop(revision,limit)) return;
+      completevariant("layers " + index);
+    }
+    addcontenders(selected, targetcount);
+  }
+  const passes = Math.min(4,targetcount - variants.length);
+  for (let trial = 0; trial < passes; trial++) {
+    if (revision !== fitrevision) return;
+    const seed = 97 + ++variantseed * 17;
+    regionfitactive = false;
+    batchfitteractive = detailfit() && trial % 2 === 1;
+    fitpixels = batchfitteractive ? 5200 : 0;
+    fitretries = detailfit() ? 4 : 0;
+    fitpoolname = trial % 4 === 3 && texturepools.white.length ? "white" : "full";
+    if (batchfitteractive && !batchfitter) batchfitter = createbatchfitter();
+    preparetarget();
+    const broad = trial === 0 && detailfit() ? await photobase(limit, revision, seed) : null;
+    if (revision !== fitrevision || !await fitadaptive(limit, fittrials(), revision, seed)) return;
+    keepcontender("textures " + seed);
+    if (!await polishtextures(revision)) return;
+    comparephotobase(broad, revision);
+    if (!await finishcrop(revision,limit) || !await spendfitbudget(limit,revision)) return;
+    completevariant("finished " + seed);
+  }
+  if (revision !== fitrevision) return;
+  await fitinkbands(limit, revision);
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
 variantmore.addEventListener("click", async () => {
-  if (!variants.length || variantbuilding || fitting || fitpublishing) return;
+  if (variantbuilding) {
+    if (variantmore.disabled) return;
+    variantbuilding.stopped = true;
+    variantmore.disabled = true;
+    fitreadyrevision = ++fitrevision;
+    return;
+  }
+  if (!variants.length || fitting || fitpublishing) return;
   clearTimeout(variantpublish);
   const revision = ++fitrevision;
   fitreadyrevision = revision;
@@ -188,86 +266,37 @@ variantmore.addEventListener("click", async () => {
   const starting = variants.length;
   const targetcount = Math.min(starting + 4, 16);
   const limit = objectlimit();
-  variantbuilding = fitpublishing = true;
+  const batch = {stopped: false, saving: false};
+  variantbuilding = batch;
+  fitpublishing = true;
   lockfitcontrols(true);
   updatestart();
   showvariants();
   statuscopy.textContent = "fitting variations...";
   try {
-    contenders.clear();
-    const budget = Math.max(0,limit - visibilitycost);
-    const layers = [];
-    if (!sourceisopaque() || detailfit()) {
-      const palettes = contourbatch ? [38, 54, 72] : [32, 48, 60];
-      for (const separation of palettes) {
-        let count = 0;
-        await fitlayeredcontours(budget, revision, objects => {
-          layers.push(objects);
-          return ++count < 3;
-        }, separation, 1 + contourbatch * 0.09);
-        if (revision !== fitrevision) return;
-        if (!layers.length && separation === 32) break;
-      }
-      contourbatch++;
-      for (const [index,objects] of layers.entries()) {
-        const detailed = await finishlayers(objects, budget, revision);
-        if (revision !== fitrevision) return;
-        if (!detailed?.length) continue;
-        plan = detailed;
-        underlaycount = 0;
-        if (!await finishcrop(revision,limit)) return;
-        keepcontender("layers " + index);
-      }
-      for (const item of rankedcontenders()) {
-        if (variants.length >= targetcount) break;
-        usevariant(item);
-        storevariant();
-      }
-      usevariant(selected);
-    }
-    const passes = Math.min(4,targetcount - variants.length);
-    for (let trial = 0; trial < passes; trial++) {
-      if (revision !== fitrevision) return;
-      const seed = 97 + ++variantseed * 17;
-      regionfitactive = false;
-      batchfitteractive = detailfit() && trial % 2 === 1;
-      fitpixels = batchfitteractive ? 5200 : 0;
-      fitretries = detailfit() ? 4 : 0;
-      fitpoolname = trial % 4 === 3 && texturepools.white.length ? "white" : "full";
-      if (batchfitteractive && !batchfitter) batchfitter = createbatchfitter();
-      preparetarget();
-      const broad = trial === 0 && detailfit() ? await photobase(limit, revision, seed) : null;
-      if (revision !== fitrevision || !await fitadaptive(limit, fittrials(), revision, seed)) return;
-      keepcontender("textures " + seed);
-      if (!await polishtextures(revision)) return;
-      comparephotobase(broad, revision);
-      if (!await finishcrop(revision,limit) || !await spendfitbudget(limit,revision)) return;
-      keepcontender("finished " + seed);
-    }
-    if (revision !== fitrevision) return;
-    await fitinkbands(limit, revision);
-    if (revision !== fitrevision) return;
-    for (const item of rankedcontenders()) {
-      if (variants.length >= targetcount) break;
-      usevariant(item);
-      storevariant();
-    }
-    usevariant(selected);
+    await generatevariants(revision, selected, targetcount, limit);
+    if (variantbuilding !== batch) return;
+    batch.saving = true;
+    variantmore.disabled = true;
+    addcontenders(selected, targetcount, batch.stopped);
     await updatepreview();
-    if (revision === fitrevision) statuscopy.textContent = variants.length > starting ? "" : "no additional variations found";
+    if (variantbuilding === batch) {
+      statuscopy.textContent = batch.stopped || variants.length > starting ? "" : "no additional variations found";
+    }
   } catch (error) {
-    if (revision !== fitrevision) return;
+    if (variantbuilding !== batch) return;
     usevariant(selected);
     statuscopy.textContent = "could not fit more variations";
     console.error(error);
   } finally {
-    if (revision === fitrevision) {
+    if (variantbuilding === batch) {
       batchfitteractive = false;
       fitpixels = fitretries = 0;
       fitcoverage = 1;
       batchfitter?.clear();
       contenders.clear();
-      variantbuilding = fitpublishing = false;
+      variantbuilding = null;
+      fitpublishing = false;
       lockfitcontrols(false);
       updatefields();
       showvariants();
