@@ -1,3 +1,4 @@
+import {watchicons} from "./icons.js";
 import {modid} from "./packages/archive.js";
 import {families} from "./packages/builds.js";
 
@@ -76,6 +77,7 @@ export function browse(game, platform, select) {
   const counter = panel.querySelector(".pagenumber");
   const list = panel.querySelector(".modlist");
   const entries = panel.querySelector(".modentries");
+  const icons = watchicons(list);
   const message = panel.querySelector(".listmessage");
   const retry = panel.querySelector(".retrylist");
   const template = document.querySelector(".browserrow");
@@ -102,11 +104,7 @@ export function browse(game, platform, select) {
       setgoldtext(row.querySelector(".entryauthor"), mod.author);
       row.querySelector(".entrygame").textContent = mod.gd === "*" ? "Geode v" + mod.sdk : mod.gd;
       const icon = row.querySelector(".entryicon");
-      icon.onerror = () => {
-        icon.onerror = null;
-        icon.src = "../assets/images/favicons/geode.png";
-      };
-      icon.src = "https://api.geode-sdk.org/v1/mods/" + mod.id + "/logo";
+      icon.dataset.mod = mod.id;
       row.classList.toggle("chosen", mod.id === chosen);
       row.addEventListener("click", () => {
         chosen = mod.id;
@@ -116,8 +114,10 @@ export function browse(game, platform, select) {
       });
       rows.append(row);
     }
+    icons.disconnect();
     entries.replaceChildren(rows);
     list.scrollTop = 0;
+    for (const icon of entries.querySelectorAll(".entryicon")) icons.observe(icon);
   }
 
   async function refresh() {

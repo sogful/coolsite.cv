@@ -44,8 +44,8 @@
 .retrylist { margin-block-end: 12px; }
 .modentry {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
-  width: 100%; padding: 5px 10px;
-  gap: 10px; align-items: center;
+  width: 100%; padding: 0 7px;
+  gap: 6px; align-items: center;
   border: none; background: #754026;
   color: #fff; text-align: start;
   font: 1rem/1.15 aller, sans-serif; cursor: var(--gdactioncursor);
@@ -63,7 +63,8 @@
 }
 .modentry.chosen { background: #446624; }
 .entryicon {
-  border-radius: 6px; object-fit: contain;
+  width: 1.15rem; height: 1.15rem;
+  border-radius: 3px;
 }
 .entryinfo {
   display: flex; align-items: center;
@@ -71,7 +72,7 @@
 }
 .entryname, .entryauthor {
   white-space: nowrap; min-width: 0;
-  overflow: hidden; padding: 3px 1px;
+  overflow: hidden; padding-inline: 1px;
   text-overflow: ellipsis;
 }
 .entryname { font-size: 1.15rem; }
@@ -79,7 +80,7 @@
   flex-shrink: 0; max-width: 40%;
   font-size: 1rem;
 }
-.entryauthor .gdgoldoutline { inset: 3px 1px; }
+.entryauthor .gdgoldoutline { inset: 0 1px; }
 .entryauthor:not(.gdprinted) {
   mask-image: linear-gradient(to right, #000 90%, transparent);
 }
@@ -88,11 +89,11 @@
 @media (max-width: 530px), (max-height: 540px) and (max-width: 1040px) {
   .browserbar, .entryinfo { gap: 6px; }
   .modentry {
-    gap: 6px; padding: 5px 6px;
+    gap: 5px; padding-inline: 5px;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .modentry::after { display: none; }
-  .entryicon { width: 29px; height: 29px; }
+  .entryicon { width: .92rem; height: .92rem; }
   .entryname { font-size: .92rem; }
   .entryauthor { font-size: .82rem; }
   .entrygame { font-size: .8rem; }
@@ -105,4 +106,7 @@
   .modentry { grid-template-columns: auto minmax(0, 1fr); }
   .entryauthor { font-size: .79rem; }
   .entryname { font-size: .89rem; }
+}
+.entryicon.missing {
+  background: url("../assets/images/favicons/geode.png") center / contain no-repeat;
 }
