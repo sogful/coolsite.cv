@@ -396,3 +396,23 @@ document.addEventListener("drop", event => {
   const [input, ...remaining] = event.dataTransfer.files;
   add(input, remaining);
 });
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+const converter = document.querySelector(".converter");
+const workarea = converter.querySelector(".workarea");
+const browser = converter.querySelector(".modbrowser");
+const bar = browser.querySelector(".browserbar");
+
+function fit() {
+  const layout = getComputedStyle(converter);
+  const space = converter.getBoundingClientRect().bottom - parseFloat(layout.paddingBottom) - workarea.getBoundingClientRect().top;
+  const reserve = layout.display === "grid" ? 0 : parseFloat(layout.rowGap) + bar.offsetHeight + 44 +
+    parseFloat(getComputedStyle(browser).paddingBlockStart) * 2 + 14;
+  workarea.style.zoom = "";
+  const natural = workarea.offsetHeight;
+  if (natural > space - reserve) workarea.style.zoom = Math.max(.1, (space - reserve - 2) / natural);
+}
+
+const resize = new ResizeObserver(fit);
+for (const element of [converter, workarea, bar, converter.querySelector("header")]) resize.observe(element);

@@ -1,5 +1,6 @@
 .geodepage {
-  margin: 0; min-block-size: 100vh;
+  margin: 0; block-size: 100dvh;
+  overflow: clip;
   font: var(--gdreadsize)/1.4 aller, Arial, sans-serif;
 }
 
@@ -8,16 +9,18 @@
 
 .converter {
   inline-size: min(calc(100% - 32px), 710px); margin-inline: auto;
-  padding-block: 24px 50px;
+  display: flex; flex-direction: column;
+  block-size: 100%; gap: clamp(8px, 2dvh, 20px);
+  padding-block: clamp(8px, 2.5dvh, 24px);
 }
 
 .converter header {
-  margin-block-end: 24px; text-align: center;
+  text-align: center;
 }
 
 .converter .pagetitle {
   margin: 0; line-height: 1;
-  font-size: min(8.1vw, 60px); font-weight: 400;
+  font-size: min(8.1vw, 7dvh, 60px); font-weight: 400;
   white-space: nowrap;
 }
 
@@ -30,12 +33,14 @@
 
 .inputpanel { padding: clamp(13px, 4vw, 24px); }
 
-.targets .fieldlabel { container-type: inline-size; }
+.targets .fieldlabel {
+  container-type: inline-size; align-content: start;
+}
 
 .targets {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start; gap: 14px;
-  margin-block-end: 18px;
+  margin-block-end: 8px;
 }
 
 .fieldlabel {
@@ -43,14 +48,11 @@
   min-inline-size: 0; font-size: var(--gdreadsize);
 }
 
-@media (min-width: 661px) {
-  .targets { row-gap: 4px; }
-  .targets .fieldlabel {
-    grid-template-rows: subgrid; grid-row: span 3;
-    align-self: stretch;
-  }
+.targets .optionstepper { grid-row: 2; }
+.converter .supportnote[hidden] {
+  display: block; visibility: hidden;
 }
-.fieldlabel .optionvalue { font-size: min(var(--gdlabelsize), 1.375rem, 6.6cqi); }
+.fieldlabel .optionvalue { font-size: min(var(--gdlabelsize), 1.375rem, 6.4cqi); }
 
 .game .official { text-decoration: underline; }
 .game:has(.official:checked) + .optionstepper .optionvalue:not(.optionmeasure) {
@@ -92,7 +94,7 @@
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-.results { margin-block-start: 23px; }
+.results { margin-block-start: clamp(8px, 2dvh, 20px); }
 
 .mod {
   padding: 13px 16px;
@@ -188,9 +190,69 @@
 }
 
 @media (max-width: 660px) {
-  .targets { grid-template-columns: minmax(0, 1fr); }
+  .targets {
+    grid-template-columns: minmax(0, 1fr); row-gap: 3px;
+    margin-block-end: 12px;
+  }
 }
 
 @media (max-width: 500px) {
   .linkform { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+@media (max-height: 740px) {
+  .inputpanel { padding: 13px 16px; }
+  .targets .optionarrow { min-block-size: 36px; }
+  .linkform .fieldlabel > span { white-space: nowrap; font-size: min(1rem, 4.6vw); }
+  .linkform { grid-template-columns: minmax(0, 1fr) auto; }
+  .mod {
+    font-size: 1rem; line-height: 1.2;
+    padding: 11px 13px;
+  }
+  .summary {
+    display: flex; flex-wrap: wrap;
+    align-items: baseline; gap: 0 8px;
+  }
+  .mod:has(.actions > a:only-child) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+  .mod:has(.actions > a:only-child) .outcome { display: contents; }
+  .mod:has(.actions > a:only-child) .actions {
+    grid-column: 2; grid-row: 1 / 3;
+    margin: 0; align-self: center;
+  }
+  .modname { font-size: 1.05rem; }
+  .outcome { margin-block-start: 3px; }
+}
+
+@media (max-height: 540px) and (min-width: 520px) {
+  .converter {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr); inline-size: min(calc(100% - 24px), 1100px);
+  }
+  .converter header { grid-column: 1 / -1; }
+  .workarea {
+    min-width: 0; align-self: start;
+  }
+  .modbrowser { min-width: 0; }
+  .linkform .fieldlabel { font-size: 1rem; }
+  .targets {
+    grid-template-columns: minmax(0, 1fr); gap: 3px;
+    margin-block-end: 8px;
+  }
+  .targets .fieldlabel { font-size: 1rem; }
+}
+
+@media (max-height: 540px) and (max-width: 740px) {
+  .targets .optionarrow { inline-size: 28px; }
+  .targets .optionarrow::after {
+    width: 18px; height: 22px;
+  }
+  .linkform { gap: 5px; }
+  .linkform .gdbutton, .actions .gdbutton { font-size: .92rem; }
+  .modlink { padding-inline: 5px; }
 }

@@ -91,15 +91,15 @@ export function browse(game, platform, select) {
     page = Math.min(page, pages);
     previous.disabled = page <= 1;
     next.disabled = page >= pages;
-    counter.textContent = page + " / " + pages;
+    counter.textContent = page + "/" + pages;
     message.hidden = filtered.length > 0;
     if (mods) message.textContent = "no matching mods..";
     const rows = document.createDocumentFragment();
     for (const mod of filtered.slice((page - 1) * size, page * size)) {
       const row = template.content.firstElementChild.cloneNode(true);
-      row.title = mod.id + " (v" + mod.version + ")";
+      row.title = mod.name + " by " + mod.author + " (" + mod.id + ", v" + mod.version + ", GD " + mod.gd + ")";
       row.querySelector(".entryname").textContent = mod.name;
-      row.querySelector(".entryauthor").textContent = mod.author;
+      setgoldtext(row.querySelector(".entryauthor"), mod.author);
       row.querySelector(".entrygame").textContent = mod.gd === "*" ? "Geode v" + mod.sdk : mod.gd;
       const icon = row.querySelector(".entryicon");
       icon.onerror = () => {

@@ -30,53 +30,54 @@
       <h1 class="pagetitle"><oxygene class="gdlogo">mod converter</oxygene></h1>
     </header>
 
-    <section class="gdpane inputpanel">
-      <div class="targets">
-        <div class="fieldlabel">
-          <span class="optionlabel">game version</span>
-          <select class="gdinput game">
-            <option value="2.2091">2.2091 (Geode v6)</option>
-            <option value="2.2081">2.2081 (Geode v5)</option>
-            <option value="2.2074">2.2074 (Geode v4)</option>
-          </select>
-          <p class="supportnote" hidden>(note that underlined game versions already exist)</p>
+    <div class="workarea">
+      <section class="gdpane inputpanel">
+        <div class="targets">
+          <div class="fieldlabel">
+            <span class="optionlabel">game version</span>
+            <select class="gdinput game">
+              <option value="2.2091">2.2091 (Geode v6)</option>
+              <option value="2.2081">2.2081 (Geode v5)</option>
+              <option value="2.2074">2.2074 (Geode v4)</option>
+            </select>
+            <p class="supportnote" hidden>(note that underlined game versions already exist)</p>
+          </div>
+          <div class="fieldlabel">
+            <span class="optionlabel">platform</span>
+            <select class="gdinput platform">
+              <option value="win">Windows</option>
+              <option value="android64">Android 64bit</option>
+              <option value="android32">Android 32bit</option>
+              <option value="mac-arm">macOS (Apple silicon)</option>
+              <option value="mac-intel">macOS (Intel)</option>
+              <option value="ios">iOS</option>
+            </select>
+          </div>
         </div>
-        <div class="fieldlabel">
-          <span class="optionlabel">platform</span>
-          <select class="gdinput platform">
-            <option value="win">Windows</option>
-            <option value="android64">Android 64-bit</option>
-            <option value="android32">Android 32-bit</option>
-            <option value="mac-arm">macOS (Apple silicon)</option>
-            <option value="mac-intel">macOS (Intel)</option>
-            <option value="ios">iOS</option>
-          </select>
-        </div>
-      </div>
 
-      <form class="linkform">
-        <label class="fieldlabel">
-          <span>Geode or GitHub link</span>
-          <input class="modlink gdinput" type="text" inputmode="url" required
-            spellcheck="false" autocapitalize="off" placeholder="https://geode-sdk.org/mods/...">
-        </label>
-        <button class="gdbutton" type="submit"><gold>convert</gold></button>
-      </form>
-      <section class="msvc" hidden></section>
-    </section>
+        <form class="linkform">
+          <label class="fieldlabel">
+            <span>Geode or GitHub link</span>
+            <input class="modlink gdinput" type="text" inputmode="url" required
+              spellcheck="false" autocapitalize="off" placeholder="https://geode-sdk.org/mods/...">
+          </label>
+          <button class="gdbutton" type="submit"><gold>convert</gold></button>
+        </form>
+        <section class="msvc" hidden></section>
+      </section>
 
-    <section class="results" hidden></section>
+      <section class="results" hidden></section>
+    </div>
 
     <section class="gdpane modbrowser">
       <div class="browserbar">
-        <h2><gold>mod browser</gold></h2>
         <label class="searchbox">
           <span class="optionarrowtext">search mods</span>
           <input class="gdinput modsearch" type="search" placeholder="search mods.." autocomplete="off" spellcheck="false">
         </label>
         <div class="modpages">
           <button type="button" class="optionarrow optionprevious prevpage" disabled><span class="optionarrowtext">previous page</span></button>
-          <span class="pagenumber" role="status">1 / 1</span>
+          <pusab class="pagenumber" role="status">1/1</pusab>
           <button type="button" class="optionarrow nextpage" disabled><span class="optionarrowtext">next page</span></button>
         </div>
       </div>
@@ -96,8 +97,8 @@
     <button type="button" class="modentry">
       <img class="entryicon" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
       <span class="entryinfo">
-        <span class="entryname"></span>
-        <span class="entryauthor"></span>
+        <pusab class="entryname"></pusab>
+        <gold class="entryauthor gdgold"></gold>
       </span>
       <span class="entrygame"></span>
     </button>
