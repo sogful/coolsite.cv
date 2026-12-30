@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="../src/controls.css">
   <link rel="stylesheet" href="../src/options.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="browser.css">
 
   <script src="../src/global.js" defer></script>
   <script src="../src/lettering.js" defer></script>
@@ -65,11 +66,42 @@
     </section>
 
     <section class="results" hidden></section>
+
+    <section class="gdpane modbrowser">
+      <div class="browserbar">
+        <h2><gold>mod browser</gold></h2>
+        <label class="searchbox">
+          <span class="optionarrowtext">search mods</span>
+          <input class="gdinput modsearch" type="search" placeholder="search mods.." autocomplete="off" spellcheck="false">
+        </label>
+        <div class="modpages">
+          <button type="button" class="optionarrow optionprevious prevpage" disabled><span class="optionarrowtext">previous page</span></button>
+          <span class="pagenumber" role="status">1 / 1</span>
+          <button type="button" class="optionarrow nextpage" disabled><span class="optionarrowtext">next page</span></button>
+        </div>
+      </div>
+      <div class="modlist">
+        <p class="listmessage" role="status">loading mods..</p>
+        <button type="button" class="gdbutton retrylist" hidden><gold>retry</gold></button>
+        <div class="modentries"></div>
+      </div>
+    </section>
   </main>
 
   <div class="fileoverlay" popover="manual" aria-hidden="true">
     <pusab>drop files here!</pusab>
   </div>
+
+  <template class="browserrow">
+    <button type="button" class="modentry">
+      <img class="entryicon" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      <span class="entryinfo">
+        <span class="entryname"></span>
+        <span class="entryauthor"></span>
+      </span>
+      <span class="entrygame"></span>
+    </button>
+  </template>
 
   <template class="modrow">
     <article class="gdpane mod">

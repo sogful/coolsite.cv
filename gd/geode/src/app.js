@@ -1,3 +1,4 @@
+import {browse} from "./browser.js";
 import {parselink, resolveinput} from "./packages/links.js";
 import {downloadurl, indexbuild, indexsource, localbuild, releases, sourcelink} from "./packages/builds.js";
 import {searchrepos, fetchrepo} from "./packages/github.js";
@@ -342,6 +343,13 @@ function retarget() {
   if (selected.packageinfo) void show(selected);
   else void load(selected);
 }
+
+browse(gamepicker, platformpicker, url => {
+  linkfield.value = url;
+  linkfield.dispatchEvent(new Event("input"));
+  form.querySelector(".gdbutton").focus({preventScroll: true});
+  form.scrollIntoView({block: "nearest"});
+});
 
 gamepicker.addEventListener("change", retarget);
 platformpicker.addEventListener("change", retarget);

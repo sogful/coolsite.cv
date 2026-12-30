@@ -1,0 +1,90 @@
+.modbrowser {
+  margin-block-start: 20px; padding: clamp(13px, 3vw, 20px);
+}
+.browserbar {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 12px;
+  margin-block-end: 9px;
+}
+.browserbar h2 {
+  margin: 0; font-size: clamp(1.1rem, 4vw, 1.5rem);
+}
+.modsearch {
+  width: 100%; padding: 6px 9px;
+  font-size: 1rem; cursor: text;
+}
+.modpages {
+  display: flex; align-items: center;
+  background: #6c3c25; border: 1px solid #4a2517;
+  border-radius: 20px; font-size: 1rem;
+}
+.modpages .optionarrow { min-block-size: 34px; }
+.modpages .optionarrow::after {
+  inline-size: 18px; block-size: 22px;
+}
+.pagenumber {
+  min-width: 3em; text-align: center;
+  white-space: nowrap;
+}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+.modlist {
+  max-height: clamp(214px, 44dvh, 446px); overflow-y: auto;
+  border: 2px solid #582b16; border-radius: 8px;
+  background: #713d25; scrollbar-color: #f5b674 #552810;
+  box-shadow: 0 1px #d48c5a80; text-align: center;
+}
+.modlist .listmessage {
+  padding: 14px; font-size: 1rem;
+}
+.retrylist { margin-block-end: 12px; }
+.modentry {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+  width: 100%; padding: 5px 10px;
+  gap: 10px; align-items: center;
+  border: none; background: #754026;
+  color: #fff; text-align: start;
+  font: 1rem/1.15 aller, sans-serif; cursor: var(--gdactioncursor);
+}
+.modentry:nth-child(even) { background: #63341f; }
+.modentry::after {
+  content: ""; width: 12px; height: 16px;
+  background: url("../assets/svgs/choicearrow.svg") center / contain no-repeat;
+}
+.modentry:focus-visible {
+  outline: 2px solid var(--gdfocus); outline-offset: -2px;
+}
+@media (hover: hover) {
+  .modentry:hover { background: #904d2d; }
+}
+.modentry.chosen { background: #446624; }
+.entryicon {
+  border-radius: 6px; object-fit: contain;
+}
+.entryinfo {
+  display: grid; min-width: 0;
+}
+.entryinfo span {
+  white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entryauthor {
+  color: #ffda8b; font-size: .82rem;
+}
+.entrygame {
+  color: #fff; font-size: .9rem;
+}
+
+@media (max-width: 530px) {
+  .browserbar {
+    grid-template-columns: minmax(0, 1fr) auto; gap: 6px;
+  }
+  .searchbox {
+    grid-column: 1 / -1; grid-row: 2;
+  }
+  .modentry {
+    gap: 7px; padding-inline: 6px;
+  }
+  .modpages .optionarrow { inline-size: 28px; }
+}
