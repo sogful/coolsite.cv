@@ -1,6 +1,6 @@
 import {meter, readbytes} from "./progress.js";
 
-const tools = "https://raw.githubusercontent.com/nwdxlgzs/clang-18.wasm/46506aeb4c6d2afe206fc54738938a754c542055/";
+const tools = new URL("../../../../assets/static/js/geode/", import.meta.url);
 const checksums = {
   "clang.js": "HPzve5/Ux0HuayHTxmKcyTRbW0WCZ+u5o7Luej50EGM=",
   "clang.wasm": "ooIqSPLPHfXnxjouWaovbRpym36S39TqUhqwjsAZ0Ps=",
@@ -9,17 +9,36 @@ const checksums = {
 };
 
 const sizes = {"clang.js": 73841, "clang.wasm": 63461223, "lld.js": 71310, "lld.wasm": 41135647};
-export const toolsize = Object.values(sizes).reduce((sum, value) => sum + value, 0);
+const packed = {"clang.js": 19922, "clang.wasm": 20722225, "lld.js": 19425, "lld.wasm": 13710707};
+export const toolsize = Object.values(packed).reduce((sum, value) => sum + value, 0);
 
 async function download(name, signal, update) {
-  const response = await fetch(tools + name, {
+  const response = await fetch(new URL(name + ".gz", tools), {
     signal,
     cache: "force-cache",
     credentials: "omit",
     referrerPolicy: "no-referrer"
   });
   if (!response.ok) throw new Error(`could not load ${name} (HTTP ${response.status}).`);
-  const bytes = await readbytes(response, name, sizes[name], update);
+  const [probe, body] = response.body.tee();
+  const reader = probe.getReader();
+  const {value} = await reader.read();
+  void reader.cancel();
+  const compressed = value?.[0] === 0x1f;
+  let received = 0;
+  const measured = body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.length;
+      const total = compressed ? packed[name] : sizes[name];
+      if (received > total) throw new Error("unexpected converter download size..");
+      update(name, compressed ? received : Math.floor(received * packed[name] / total));
+      controller.enqueue(chunk);
+    }
+  }));
+  const stream = compressed ? measured.pipeThrough(new DecompressionStream("gzip")) : measured;
+  const bytes = await readbytes(new Response(stream), name, sizes[name], () => {});
+  if (compressed && received !== packed[name]) throw new Error("incomplete converter download..");
+  signal.throwIfAborted();
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== checksums[name]) {
     throw new Error("converter download failed verification..");
